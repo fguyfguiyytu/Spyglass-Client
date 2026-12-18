@@ -1,0 +1,22 @@
+instructions: |
+  Spyglass Client is a Minecraft 1.8.9 Forge mod built with Java 8, ForgeGradle 2.1.6, and Gradle 4.10.3.
+  The mod lives in client-mod/; the Spyglass Launcher (Rust + Tauri 2 + React + TypeScript + Vite) lives in launcher/.
+  Use JDK 8 for all Gradle commands; do not upgrade Minecraft, Forge, Gradle, or the Java target.
+  Prefer the configured launcher scripts when working in launcher/ and the Gradle scripts when working in client-mod/.
+  Keep existing module, HUD, ClickGUI, configuration, and animation behavior intact.
+
+scripts:
+  - name: Run Launcher
+    command: powershell -NoProfile -ExecutionPolicy Bypass -File .github/scripts/spyglass-launcher.ps1 -Action dev
+  - name: Run Client Mod
+    command: powershell -NoProfile -ExecutionPolicy Bypass -File .github/scripts/spyglass-gradle.ps1 -Task runClient
+  - name: Build Launcher
+    command: powershell -NoProfile -ExecutionPolicy Bypass -File .github/scripts/spyglass-launcher.ps1 -Action build
+  - name: Test Launcher
+    command: powershell -NoProfile -ExecutionPolicy Bypass -File .github/scripts/spyglass-launcher.ps1 -Action test
+  - name: Build Client Mod
+    command: powershell -NoProfile -ExecutionPolicy Bypass -File .github/scripts/spyglass-gradle.ps1 -Task build
+  - name: Test Client Mod
+    command: powershell -NoProfile -ExecutionPolicy Bypass -File .github/scripts/spyglass-gradle.ps1 -Task test
+
+auto_open_in_browser: false

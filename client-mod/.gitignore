@@ -1,0 +1,25 @@
+# Gradle
+.gradle/
+build/
+out/
+
+# Minecraft / Forge development runs
+run/
+*.log
+*.hprof
+hs_err_pid*
+
+# IDEs
+.idea/
+*.iml
+*.ipr
+*.iws
+.settings/
+.project
+.classpath
+bin/
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db

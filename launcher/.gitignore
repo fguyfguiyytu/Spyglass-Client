@@ -1,0 +1,20 @@
+# Node / Vite / Vitest
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Rust / Tauri generated artifacts
+src-tauri/target/
+src-tauri/gen/
+src-tauri/AppDir/
+src-tauri/*.msi
+src-tauri/*.exe
+src-tauri/*.nsis.zip
+
+# Logs & editor state
+*.log
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

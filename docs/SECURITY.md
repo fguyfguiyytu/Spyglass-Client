@@ -1,0 +1,84 @@
+# Spyglass Client 安全基线
+
+本文档区分 **已经落地的安全措施** 与 **后续阶段必须遵守的安全要求**。尚未真实验收的能力不得以 Mock 或简化流程宣称完成。
+
+## 1. 已实施的安全措施
+
+### 1.1 Launcher 最小权限与命令面
+
+- **最小 Tauri 权限**：`launcher/src-tauri/capabilities/default.json` 只对 `main` 窗口授予 `core:default`。未安装或启用 `shell`、任意文件系统、HTTP 插件或自定义宽松权限。
+- **受控命令面**：仅注册：
+  - `get_app_info`：返回编译期版本/目标元数据；
+  - `ping_backend`：返回 `pong`、协议版本、当前时间与运行环境；
+  - `auth_status`、`auth_begin`、`auth_poll`、`auth_cancel`：查询状态、启动/轮询/取消官方 OAuth；
+  - `accounts_validate`、`accounts_switch`、`accounts_remove`：验证、切换、移除已保存账号。
+  前端不能执行 Shell 或任意文件读写；没有接受任意路径或任意 URL 的命令。
+- **前端无模拟后端**：前端只调用真实 Tauri `invoke`；错误时显示真实错误状态，不伪造成功。
+- **内容安全策略（CSP）**：`tauri.conf.json` 与 `index.html` 保持收紧，不允许远程脚本或宽泛网络连接。
+
+### 1.2 账号与认证（Phase 2 第一批已实现，客户端 ID 已配置，待真实交互登录验收）
+
+- **官方 OAuth 2.0 授权码 + PKCE（S256）**：使用 `login.microsoftonline.com/consumers` 端点、随机 `state`、本地回环 `127.0.0.1` 回调（默认动态端口；`oauth.json` 配置 `redirectUri` 时使用该固定回环端口，当前 `http://localhost:53682`）；不使用自制密码表单，不收集 Microsoft 密码。
+- **真实授权链**：OAuth 成功后依次执行 Xbox Live、XSTS、Minecraft Services 登录、`entitlements/mcstore` Java Edition 所有权验证与玩家档案获取；任一步失败均如实返回错误，不将仅 OAuth 成功显示为已拥有游戏。
+- **Windows 凭据管理器**：Refresh Token 与 Minecraft Access Token 只通过原生 `CredWriteW/CredReadW/CredDeleteW` 存入 Windows Credential Manager（目标名 `SpyglassLauncher/minecraft/<档案ID>`）；普通 JSON `accounts.json` 仅保存档案 ID、玩家名、账号类型、当前账号 ID 与 `needsReauth`，**不包含任何 Token**。
+- **不泄露令牌**：Access Token / Refresh Token 只存在于 Rust 内存与系统凭据库；不返回前端、不写日志、不放入错误消息；错误只包含阶段、HTTP 状态、受控的 OAuth `error` 码或 XErr 映射。
+- **过期/撤销处理**：Minecraft Access Token 到期前通过 Refresh Token 刷新；`invalid_grant` 等撤销/过期错误标记 `needsReauth` 并要求重新登录，不伪造在线。
+- **配置要求**：OAuth Client ID 与回调地址通过系统环境变量 `SPYGLASS_MICROSOFT_CLIENT_ID` 或启动器配置目录非敏感 `oauth.json` 的 `clientId`/`redirectUri` 字段提供（当前 `%APPDATA%\com.spyglass.launcher\oauth.json` 含 `clientId` 与 `redirectUri: http://localhost:53682`，不提交到代码仓库；Client ID 是公共标识而非密码，`oauth.json` 不保存任何 Token）。回调地址仅允许 `http://localhost[:端口]` 或 `http://127.0.0.1[:端口]`，不接受路径、查询参数或外部主机。缺失配置时 Accounts 页面明确显示“尚未配置”并禁用添加账号按钮。Entra 应用必须注册完全一致的重定向 URI 并启用公共客户端流，否则 Microsoft 会返回 `invalid_request`/`AADSTS70002`。此外，Minecraft Services 的 `login_with_xbox` 仅接受已获 Mojang 白名单批准的应用 ID，未获批时返回 403 `Invalid app registration`（应用级限制，与账号正版无关）；必须由应用所有者以官方表单 `https://aka.ms/mce-reviewappid` 申请，不得借用/冒用其他启动器的已获批 AppID。启动器不会绕过该限制或伪造登录成功。
+- **元数据安全**：账号 ID 限制为小写十六进制/连字符且最长 64 字符；原子写入临时文件再替换；损坏的元数据文件不会被自动覆盖；移除账号先删除系统凭据再更新元数据。
+
+### 1.3 Launcher Settings 与 Java 检测（Phase 3 切片已实现）
+
+- **Java 检测只执行受控可执行文件**：`java_inspect` 校验指定路径文件名必须为 `java.exe`/`java`，`java_detect` 只扫描 `JAVA_HOME`、`PATH` 与常见 JDK 目录；使用结构化 `Command::new(path).arg("-version")`（无 Shell 字符串拼接、Windows `CREATE_NO_WINDOW`、stdin 关闭），读取并解析真实输出，不伪造版本或兼容状态。
+- **Minecraft 1.8.9 兼容性约束**：仅主版本 8 标记为兼容；手动选择或保存 Java 17 等不兼容版本会被后端拒绝。
+- **设置持久化安全**：`settings.json` 位于启动器自身配置目录；原子临时文件 + `fsync` + 重命名；损坏或未知版本读取时使用默认值、返回真实警告且不自动覆盖原文件，用户显式保存时先将无法识别文件重命名为 `settings.json.unrecognized-*` 备份。
+- **JVM 参数安全校验**：后端拒绝 `-javaagent`、`-agentlib`、`-agentpath`、`-Xrun`、`-XX:OnError`、`-XX:OnOutOfMemoryError`、`-XX:CompileCommand`、`-Djava.security.manager`、`-jar`、`@argfile`、控制字符与过长参数；参数作为结构化列表保存，不拼接为 Shell。
+- **目录校验**：游戏/缓存目录必须是绝对路径，拒绝 `..`、控制字符、符号链接与非目录路径；留空回退到启动器数据目录。当前仅保存设置，尚未用于下载或启动游戏。
+
+### 1.4 Launcher Versions 与实例目录（已实现）
+
+- **官方目录 HTTPS**：Mojang `piston-meta.mojang.com/mc/game/version_manifest_v2.json` 与 Forge `maven.minecraftforge.net/.../maven-metadata.xml`，仅做有超时的 GET 读取；网络失败如实显示错误，不内置假版本。
+- **受管实例**：实例 ID 由名称生成的安全 ASCII slug 去重得到，只允许 `[a-z0-9-]` 且最长 64；目录固定在 `%APPDATA%\com.spyglass.launcher\instances\<id>`；删除/复制前校验 ID、符号链接与规范路径必须位于受管根目录内，复制跳过符号链接；`instances.json` 原子写入，损坏文件不自动覆盖。
+- **诚实安装状态**：创建仅生成 `mods/config/resourcepacks/saves` 子目录与元数据，不改动未知用户文件，不下载或伪装 Minecraft/Forge 游戏文件；未检测到真实安装标记时始终返回 `not_installed`。
+
+### 1.5 下载引擎、真实安装器与 JVM 启动（已实现）
+
+- **受控下载源**：生产环境仅允许 HTTPS 官方主机（Mojang/Forge 官方域名列表）、禁止嵌入凭据 URL、禁止非标准端口；禁用自动 HTTP 重定向，3xx 响应直接失败，避免重定向绕过白名单。测试专用回环 HTTP 仅通过显式测试构造开启，不用于生产。
+- **强制完整性校验**：每个下载任务必须提供 SHA-1 或 SHA-256 期望哈希；先写入同目录随机任务隔离的 `.part` 临时文件，`fsync` 后重新计算哈希，全部匹配才原子重命名到目标；校验失败立即删除临时文件且目标位置不写入未经验证内容。
+- **路径约束**：目标必须是受管下载根目录内的相对路径，拒绝绝对路径、盘符、`..`、保留 Windows 设备名、非法字符、组件尾随点/空格与既有符号链接；执行前复检。
+- **断点续传安全**：仅当服务器返回 `206` 且 `Content-Range` 起始偏移严格匹配本地临时文件长度时才追加；不匹配或 `416` 时重置临时文件后重试，服务器忽略 Range 返回 `200` 时从头覆写临时文件。
+- **重试与资源控制**：默认最多 2 次重试，针对网络错误、408/429/5xx 退避重试；4xx 与哈希失败不重试；并发上限 2（可配置 1–4），队列上限 64；仅允许官方主机；失败与完成清理临时文件。
+- **当前边界与集成**：未向 React 暴露任意 URL/路径下载命令；安装器与 Downloads 页面只调用后端构造的受控任务。已完成真实 Minecraft 1.8.9 + Forge 11.15.1.2318 安装（基础文件由我们的 SHA-1 下载器验证；Forge 安装器 JAR 经 SHA-1 校验后以无窗口 Java 8 桥接运行官方安装逻辑，其库由官方安装器自身校验；launchwrapper/asm-all 由我们的 SHA-1 下载器二次校验）。
+- **JVM 启动安全**：`launch_game` 只接受受管实例 ID/默认最新已安装实例；结构化参数数组直接启动 `java.exe`，不经过 Shell；仅使用 Settings 中通过危险参数校验的 JVM 参数；游戏 Token 仅在 Rust 内存中，不返回前端/不记录日志；游戏 stdout/stderr 仅落入实例日志文件；进程 PID/退出码等状态不含敏感信息。当前尚无真实 Microsoft 登录，因此实际进入游戏待验收。
+
+### 1.6 游戏内 Mod
+
+- 配置读写异步执行、路径安全、JSON 字段容错与未知文件保护（详见 `client-mod/README.md` 与 `docs/COMPLETED-FEATURES.md`）。
+- Target HUD 只读取真实客户端可见实体信息（准星目标、已攻击目标缓存、生命/距离/护甲/皮肤/受伤状态），不生成攻击或修改战斗判定。
+- 通知只在客户端队列处理，最多保留受限数量，文本经过控制字符清理与长度限制，不阻塞渲染线程。
+- 只实现服务器允许的 HUD、视觉、统计与便利模块；不实现自动攻击、自动瞄准、Reach/Velocity 修改或反作弊绕过。
+- 不通过远程渠道下发或执行任意代码。
+
+### 1.7 依赖与品牌资源
+
+- `package-lock.json`、`Cargo.lock` 锁定依赖；字体为随项目分发的 OFL 许可资源，不捆绑 Minecraft 游戏文件。
+- 新增 Rust 依赖限定为认证/下载完整性所需：`ureq = 2.12.1`（HTTPS 客户端）、`sha2 = 0.10.9`、`sha1 = 0.10.6`、`rand = 0.8.5`；不升级既有 Tauri 主版本。
+
+## 2. 后续阶段强制要求
+
+### 下载与安装（后续）
+
+- 不捆绑未经授权的 Minecraft 游戏文件；从 Mojang/Forge 官方或可信镜像获取元数据、Libraries、Assets 与 Forge 安装器。
+- 所有路径经规范化、根目录约束、拒绝穿越/符号链接；写入使用临时文件 + 原子替换，不覆盖未知用户文件。
+- 所有下载文件按官方元数据进行 SHA-1（Minecraft 元数据）或 SHA-256（更新包等）校验；下载完成后先验证再进入运行态，失败可安全重试。
+- 下载器拒绝不安全重定向/非预期协议，限制并发与文件大小；错误日志不包含凭证。
+
+### 启动与更新（后续）
+
+- JVM 参数由结构化列表构建，不通过 Shell 拼接执行；游戏目录、Java 路径与实例配置需校验。
+- 仅启动合法获取的 Forge 1.8.9 客户端；进程监控只读取自身启动的子进程及游戏日志。
+- 更新包必须验证发布签名/哈希，使用 HTTPS 与受控来源；禁止远程执行任意代码。
+
+### CI 与发布
+
+- 不向日志打印 GitHub/AI 凭证；Actions 使用默认最小权限 `permissions: contents: read`。
+- 发布依赖锁文件并复核第三方许可证（Rust crates、npm 包、字体）。

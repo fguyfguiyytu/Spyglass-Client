@@ -1,0 +1,63 @@
+def minecraftVersion = '1.8.9'
+def forgeVersion = '11.15.1.2318'
+
+buildscript {
+    repositories {
+        maven {
+            name = 'forge'
+            url = 'https://maven.minecraftforge.net/'
+        }
+        mavenCentral()
+    }
+    dependencies {
+        // ForgeGradle 2.1.x is the legacy toolchain for Minecraft 1.8.9.
+        classpath 'net.minecraftforge.gradle:ForgeGradle:2.1.6'
+    }
+}
+
+apply plugin: 'net.minecraftforge.gradle.forge'
+
+group = 'com.spyglass.client'
+version = '0.1.0'
+archivesBaseName = 'SpyglassClient'
+
+sourceCompatibility = 1.8
+targetCompatibility = 1.8
+
+tasks.withType(JavaCompile) {
+    options.encoding = 'UTF-8'
+}
+
+minecraft {
+    // ForgeGradle's full Forge coordinate: MC - Forge - MC.
+    version = "${minecraftVersion}-${forgeVersion}-${minecraftVersion}"
+    runDir = 'run'
+    mappings = 'stable_22'
+}
+
+dependencies {
+    testCompile 'junit:junit:4.13.2'
+}
+
+test {
+    testLogging {
+        events 'passed', 'skipped', 'failed'
+        exceptionFormat 'full'
+    }
+}
+
+jar {
+    manifest {
+        attributes 'Implementation-Title': 'Spyglass Client',
+                   'Implementation-Version': project.version
+    }
+}
+
+processResources {
+    inputs.property 'version', project.version
+    inputs.property 'mcversion', minecraftVersion
+
+    filesMatching('mcmod.info') {
+        expand version: project.version, mcversion: minecraftVersion
+    }
+}

@@ -1,0 +1,44 @@
+# Gradle (client-mod is also self-contained with client-mod/.gitignore)
+.gradle/
+**/build/
+out/
+
+# Minecraft / Forge development runs
+client-mod/run/
+run/
+*.log
+*.hprof
+hs_err_pid*
+
+# Launcher: Node / Vite / Vitest
+launcher/node_modules/
+launcher/dist/
+launcher/coverage/
+*.tsbuildinfo
+
+# Launcher: Rust / Tauri
+launcher/src-tauri/target/
+launcher/src-tauri/gen/
+launcher/src-tauri/AppDir/
+launcher/src-tauri/*.msi
+launcher/src-tauri/*.exe
+launcher/src-tauri/*.nsis.zip
+launcher/src-tauri/*.dmg
+launcher/src-tauri/*.deb
+launcher/src-tauri/*.rpm
+launcher/src-tauri/*.AppImage
+
+# IDEs
+.idea/
+*.iml
+*.ipr
+*.iws
+.settings/
+.project
+.classpath
+bin/
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db

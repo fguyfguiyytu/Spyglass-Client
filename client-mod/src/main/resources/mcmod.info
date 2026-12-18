@@ -1,0 +1,17 @@
+[
+  {
+    "modid": "spyglassclient",
+    "name": "Spyglass Client",
+    "description": "A lightweight foundation for the Spyglass Client on Minecraft 1.8.9 with Forge.",
+    "version": "${version}",
+    "mcversion": "${mcversion}",
+    "url": "",
+    "updateUrl": "",
+    "authorList": ["Spyglass Client"],
+    "credits": "Built on Minecraft Forge.",
+    "logoFile": "",
+    "screenshots": [],
+    "parent": "",
+    "dependencies": []
+  }
+]
