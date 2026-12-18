@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Sidebar } from '../components/Sidebar';
 import { TopBar } from '../components/TopBar';
+import { AboutPage } from '../features/about/AboutPage';
 import { AccountsPage } from '../features/accounts/AccountsPage';
 import { DownloadsPage } from '../features/downloads/DownloadsPage';
+import { LogsPage } from '../features/logs/LogsPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
 import { VersionsPage } from '../features/versions/VersionsPage';
 import { HomePage } from '../features/system/HomePage';
-import { PlaceholderPage } from '../features/system/PlaceholderPage';
 import { useBackendStatus } from '../features/system/useBackendStatus';
 import { parseRoute, type RouteId } from './router';
 
@@ -15,6 +16,7 @@ const PAGE_TITLES: Record<RouteId, string> = {
   accounts: 'Accounts',
   versions: 'Versions',
   downloads: 'Downloads',
+  logs: 'Logs',
   settings: 'Settings',
   about: 'About',
 };
@@ -63,8 +65,15 @@ export default function App() {
               <VersionsPage />
             ) : route === 'downloads' ? (
               <DownloadsPage />
+            ) : route === 'logs' ? (
+              <LogsPage />
             ) : (
-              <PlaceholderPage route={route} />
+              <AboutPage
+                appInfo={backend.appInfo}
+                loading={backend.loading}
+                error={backend.error}
+                onRefresh={backend.refresh}
+              />
             )}
           </div>
         </div>

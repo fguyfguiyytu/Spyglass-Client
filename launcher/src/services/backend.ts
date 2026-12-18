@@ -4,7 +4,10 @@ import type { AppInfo, PingResponse } from '../types/backend';
 export const BACKEND_COMMANDS = {
   appInfo: 'get_app_info',
   ping: 'ping_backend',
+  openProjectLink: 'open_project_link',
 } as const;
+
+export type ProjectLinkId = 'repository' | 'issues' | 'appid_review';
 
 /**
  * Reads launcher metadata from the Rust core. This is the single bridge
@@ -20,6 +23,10 @@ export function fetchAppInfo(): Promise<AppInfo> {
  */
 export function pingBackend(): Promise<PingResponse> {
   return invoke<PingResponse>(BACKEND_COMMANDS.ping);
+}
+
+export function openProjectLink(resource: ProjectLinkId): Promise<void> {
+  return invoke<void>(BACKEND_COMMANDS.openProjectLink, { resource });
 }
 
 export function describeError(error: unknown): string {

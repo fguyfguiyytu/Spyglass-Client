@@ -60,6 +60,50 @@ pub fn build_ping_response() -> PingResponse {
     }
 }
 
+/// Returns the public project URL for a fixed resource key. The frontend can
+/// never supply an arbitrary URL to the system browser command.
+pub fn project_link(resource: &str) -> Result<&'static str, String> {
+    match resource {
+        "repository" => Ok("https://github.com/fguyfguiyytu/Spyglass-Client"),
+        "issues" => Ok("https://github.com/fguyfguiyytu/Spyglass-Client/issues"),
+        "appid_review" => Ok("https://github.com/fguyfguiyytu/Spyglass-Client/blob/main/docs/APPID-REVIEW.md"),
+        _ => Err("未知的项目链接".to_string()),
+    }
+}
+
+pub fn open_project_link(resource: &str) -> Result<(), String> {
+    let url = project_link(resource)?;
+    if open_external_url(url) {
+        Ok(())
+    } else {
+        Err("无法调用系统默认浏览器打开项目链接".to_string())
+    }
+}
+
+fn open_external_url(url: &str) -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        return std::process::Command::new("rundll32.exe")
+            .arg("url.dll,FileProtocolHandler")
+            .arg(url)
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+            .is_ok();
+    }
+    #[cfg(target_os = "macos")]
+    {
+        return std::process::Command::new("open").arg(url).spawn().is_ok();
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        return std::process::Command::new("xdg-open").arg(url).spawn().is_ok();
+    }
+    #[allow(unreachable_code)]
+    false
+}
+
 fn capitalize(value: &str) -> String {
     let mut chars = value.chars();
     match chars.next() {
@@ -112,6 +156,19 @@ mod tests {
         assert!(ping.get("protocolVersion").is_some());
         assert!(ping.get("serverTimeMs").is_some());
         assert!(ping.get("runtime").is_some());
+    }
+
+    #[test]
+    fn project_links_are_limited_to_known_https_destinations() {
+        assert_eq!(project_link("repository").unwrap(), "https://github.com/fguyfguiyytu/Spyglass-Client");
+        assert_eq!(project_link("issues").unwrap(), "https://github.com/fguyfguiyytu/Spyglass-Client/issues");
+        assert_eq!(
+            project_link("appid_review").unwrap(),
+            "https://github.com/fguyfguiyytu/Spyglass-Client/blob/main/docs/APPID-REVIEW.md"
+        );
+        assert!(project_link("https://example.com").is_err());
+        assert!(project_link("file:///C:/Windows/System32/calc.exe").is_err());
+        assert!(project_link("").is_err());
     }
 
     #[test]

@@ -21,8 +21,9 @@
 - 下载引擎（有界并发队列、SHA-1/SHA-256 校验、失败重试、受验证的 Range 续传、原子落盘、缓存复用、官方 HTTPS 主机白名单）已接入真实安装器与 Downloads 页面。
 - 真实 Minecraft 1.8.9 + Forge 11.15.1.2318 安装器：在最新 release 桌面窗口中创建并安装 `Spyglass 1.8.9` 实例成功，758 个基础文件经 SHA-1 校验、官方 Forge 安装器经校验后执行、14 个 natives、51 个库、722 个资产对象与完成标记均已在磁盘核验；Downloads 页面实时显示安装完成 100%。
 - JVM 启动与进程监控：结构化参数构建（Forge mainClass/tweakClass、classpath、内存/自定义 JVM 参数、宽度高度、占位符替换、Token 不泄露）、后台进程监控与 `game-status` 事件已实现；真实账号登录后实际启动进入游戏仍待验收（当前无账号时如实返回错误）。
+- Logs 日志与崩溃报告 / About：`services/logs.rs` 写入并轮转启动器运行日志（`%APPDATA%\com.spyglass.launcher\logs\launcher.log`，2 MiB 轮转保留一份备份），并记录下载校验完成/失败、安装阶段/失败、游戏进程启动/退出/失败与启动拒绝；`logs_list / logs_read / logs_reveal` 只发现受管数据目录下的启动器、实例安装、游戏输出与崩溃报告，拒绝符号链接/越界路径，读取仅返回尾部最多 128 KiB 并标记截断，定位操作仅接受已发现日志 `id` 或打开启动器日志目录。Logs 页面支持分类筛选、自动/手动刷新、真实内容查看与截断提示；About 页面展示编译进二进制的真实后端元数据、项目 GitHub 链接（点击经 `open_project_link` 固定白名单由系统默认浏览器打开）、MIT 与字体许可证及商标声明。最新 release 真实桌面窗口已验证日志读取、资源管理器定位与 About 元数据，详见 [COMPLETED-FEATURES.md](COMPLETED-FEATURES.md)。Windows 安装包构建已尝试，受 WiX 工具下载网络超时阻塞，MSI/NSIS 产物待网络可用后重试。
 
-**Phase 2 剩余 / Phase 3–4 待办**：真实 Microsoft 交互式登录验收；Client Mod Hit Indicator、Direction HUD 等视觉模块；安装日志查看 UI/崩溃报告、自动更新、NSIS 安装包/GitHub Releases。**Client Mod Theme System 已实现**（Minimal/Violet/Rose/Custom 预设、全局颜色、组件开关、透明度/圆角/动画速度、渲染 token 接入与配置持久化；JUnit 已通过，待真实游戏内目视回归）。
+**Phase 2 剩余 / Phase 3–4 待办**：真实 Microsoft 交互式登录验收（等待 Mojang AppID 审批）；Client Mod Hit Indicator、Direction HUD 等视觉模块；自动更新、Windows 安装包与 GitHub Releases。**Client Mod Theme System 已实现**（Minimal/Violet/Rose/Custom 预设、全局颜色、组件开关、透明度/圆角/动画速度、渲染 token 接入与配置持久化；JUnit 已通过，待真实游戏内目视回归）。
 
 ## 后续阶段（统一规划）
 
@@ -31,7 +32,7 @@
 | Phase 1 | Foundation | 已完成 | Monorepo、Forge 1.8.9 Mod 基础设施、Tauri 2 + React 启动器基础、真实 IPC、锁文件、CI 定义 |
 | Phase 2 | Core Experience & Launcher Integration | 进行中 | Client Mod：Target HUD、Notifications、HUD 属性面板；Launcher：Microsoft OAuth、安全凭据存储、Accounts 真实接入。后续：Theme System、更多视觉模块 |
 | Phase 3 | Customization & Environment | Launcher 切片已完成，Client Mod 部分待做 | Launcher：**Java 8 检测、Settings 持久化、Versions 目录/实例管理、Minecraft 1.8.9 + Forge 11.15.1.2318 真实安装已完成并做真实桌面验证**。Client Mod：Theme System 已实现待目视回归；Hit Indicator、Direction HUD/Armor 状态增强待实现 |
-| Phase 4 | Integration | 进行中（Launcher 核心已实现） | Client Mod：更多视觉模块与性能优化；Launcher：**Downloads 页面、下载队列/SHA 校验、真实游戏安装、JVM 启动与进程监控核心已实现**；真实游戏启动待账号登录验收；日志/崩溃报告 UI、自动更新与安装包待做 |
+| Phase 4 | Integration | 进行中（Launcher 核心已实现） | Client Mod：更多视觉模块与性能优化；Launcher：**Downloads 页面、下载队列/SHA 校验、真实游戏安装、JVM 启动与进程监控、Logs 日志/崩溃报告与 About 页面已实现**；真实游戏启动待账号登录验收；自动更新与安装包待做 |
 | Phase 5 | Release & Polish | 计划中 | 兼容性与回归测试、配置迁移、自动更新、Windows 安装包、GitHub Releases |
 
 ## 与原 Launcher 阶段编号的映射
@@ -40,11 +41,11 @@
 
 | 原规划 | 新规划位置 |
 | --- | --- |
-| Phase 2 Launcher UI | Home、Accounts、Settings、Versions、Downloads 已升级为真实功能页；About 仍保留诚实占位 |
+| Phase 2 Launcher UI | Home、Accounts、Settings、Versions、Downloads、Logs、About 均已升级为真实功能页，无可展示假功能的占位页 |
 | Phase 3 System Management | 新 Phase 3：Java 检测、Settings、实例环境 |
 | Phase 4 Microsoft Authentication | 新 Phase 2 第一批：代码已落地，待真实应用配置与登录验收 |
 | Phase 5 Minecraft Installer | 新 Phase 3 Forge 安装器 + 新 Phase 4 下载/安装 |
-| Phase 6 Minecraft Launcher Core | 新 Phase 4：JVM 启动、进程监控、日志 |
+| Phase 6 Minecraft Launcher Core | 新 Phase 4：JVM 启动、进程监控、运行日志与崩溃报告查看（均已实现） |
 | Phase 7 Client Mod | 新 Phase 2–4 的 Client Mod 线 |
 | Phase 8 Release | 新 Phase 5 Release & Polish |
 

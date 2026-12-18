@@ -12,3 +12,9 @@ pub fn get_app_info() -> AppInfo {
 pub fn ping_backend() -> PingResponse {
     build_ping_response()
 }
+
+/// Opens one of the fixed public project links in the system default browser.
+#[tauri::command]
+pub fn open_project_link(resource: String) -> Result<(), String> {
+    crate::services::system_service::open_project_link(&resource)
+}

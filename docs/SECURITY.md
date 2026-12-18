@@ -10,9 +10,14 @@
 - **受控命令面**：仅注册：
   - `get_app_info`：返回编译期版本/目标元数据；
   - `ping_backend`：返回 `pong`、协议版本、当前时间与运行环境；
+  - `open_project_link`：About 项目链接，只接受固定资源键并映射到白名单 HTTPS 地址后调用系统默认浏览器，拒绝任意 URL/命令；
   - `auth_status`、`auth_begin`、`auth_poll`、`auth_cancel`：查询状态、启动/轮询/取消官方 OAuth；
-  - `accounts_validate`、`accounts_switch`、`accounts_remove`：验证、切换、移除已保存账号。
-  前端不能执行 Shell 或任意文件读写；没有接受任意路径或任意 URL 的命令。
+  - `accounts_validate`、`accounts_switch`、`accounts_remove`：验证、切换、移除已保存账号；
+  - `settings_get`、`settings_save`、`java_detect`、`java_inspect`：校验并保存设置、真实检测 Java 8；
+  - `versions_catalog`、`instances_list/create/copy/delete`：读取官方目录并管理受管实例；
+  - `instances_install`、`installs_list`、`downloads_list`、`launch_game`、`game_status`：受控后台安装、下载/安装状态查询与结构化 JVM 启动；
+  - `logs_list`、`logs_read`、`logs_reveal`：只读发现与读取受管日志、请求资源管理器显示已发现日志/日志目录（详见 1.5.1）。
+  前端不能执行 Shell 或任意文件读写；没有接受任意路径或任意 URL 的下载/启动/日志命令。React 仅通过 `core:default` 下的 Tauri IPC 调用 Rust 命令。
 - **前端无模拟后端**：前端只调用真实 Tauri `invoke`；错误时显示真实错误状态，不伪造成功。
 - **内容安全策略（CSP）**：`tauri.conf.json` 与 `index.html` 保持收紧，不允许远程脚本或宽泛网络连接。
 
@@ -50,6 +55,15 @@
 - **当前边界与集成**：未向 React 暴露任意 URL/路径下载命令；安装器与 Downloads 页面只调用后端构造的受控任务。已完成真实 Minecraft 1.8.9 + Forge 11.15.1.2318 安装（基础文件由我们的 SHA-1 下载器验证；Forge 安装器 JAR 经 SHA-1 校验后以无窗口 Java 8 桥接运行官方安装逻辑，其库由官方安装器自身校验；launchwrapper/asm-all 由我们的 SHA-1 下载器二次校验）。
 - **JVM 启动安全**：`launch_game` 只接受受管实例 ID/默认最新已安装实例；结构化参数数组直接启动 `java.exe`，不经过 Shell；仅使用 Settings 中通过危险参数校验的 JVM 参数；游戏 Token 仅在 Rust 内存中，不返回前端/不记录日志；游戏 stdout/stderr 仅落入实例日志文件；进程 PID/退出码等状态不含敏感信息。当前尚无真实 Microsoft 登录，因此实际进入游戏待验收。
 
+### 1.5.1 日志写入、读取与定位（已实现）
+
+- **受管写入范围**：`LauncherLog` 仅向启动器数据根目录下的 `logs/launcher.log` 追加写入；创建时检查日志目录非符号链接且必须为目录，解析规范路径后定位文件。单文件达到 2 MiB 时在下一次写入前轮转为同目录 `launcher.log.1`（仅保留一份备份），写入失败不会使启动器崩溃。
+- **日志内容约束与凭证边界**：`target` 仅保留 ASCII 字母数字、`-`、`_` 并截断 32 字符；消息移除控制字符、把换行/制表符替换为空格并限制 2048 字符，每条日志带时间戳、级别与目标前缀。日志只记录启动器版本/平台、下载校验完成或失败、安装阶段/百分比/失败原因、游戏进程启动/退出/失败、启动拒绝等非敏感状态；认证 Token、OAuth 授权码/Refresh Token 不传入日志器，不写入日志文件。
+- **只读发现白名单**：`LogsService` 只扫描 `launcher.log` / `launcher.log.1`，以及每个受管实例（实例目录必须规范位于启动器数据根目录内）下 `logs/install.log`、`logs/game-*.log` 与 `crash-reports/crash-*.txt`；逐文件检查 `symlink_metadata` 拒绝符号链接和非普通文件，规范化后再次要求位于数据根目录内，最多返回最近修改的 60 个文件。前端只接收透明 `id`，不能提交任意路径。
+- **有界读取**：`logs_read` 重新从受控发现结果中按 `id` 定位文件，只读取文件尾部最多 128 KiB 并以 `truncated` 明确告知前端较早内容未返回；内容以 UTF-8 有损解码为只读文本展示，不支持写入、删除或执行。
+- **受限定位**：`logs_reveal` 空 `entry_id` 只打开启动器自己的 `logs` 目录；有 `entry_id` 时必须匹配当前受控发现结果。Windows 上以无窗口标志启动 `explorer.exe`（文件使用 `/select,<canonical path>`，目录直接打开），不经过 Shell；非 Windows 返回不支持错误。最新 release 已实测“打开日志文件夹”打开 `%APPDATA%\com.spyglass.launcher\logs` 并选中 `launcher.log`，前端单元测试覆盖日志 `id` 传参。
+- **About 页面数据边界**：版本、Tauri 版本、目标 MC/Forge/Java、平台、架构、构建配置全部来自 `get_app_info` 的编译期真实元数据；项目链接为固定的公开 GitHub 仓库/Issues/审批说明 URL。由于 Tauri 默认拒绝外部新窗口，点击链接统一由 `open_project_link` 处理：Rust 仅匹配 `repository`、`issues`、`appid_review` 三个资源键到硬编码 HTTPS 地址，再以无窗口 `rundll32 url.dll,FileProtocolHandler` 调用系统默认浏览器；未知键、任意 URL、`file://` 等一律拒绝（Rust 单元测试覆盖）。MIT 许可文本位于仓库根 `LICENSE`，字体 OFL 文本随 `src/assets/fonts/` 提供。
+
 ### 1.6 游戏内 Mod
 
 - 配置读写异步执行、路径安全、JSON 字段容错与未知文件保护（详见 `client-mod/README.md` 与 `docs/COMPLETED-FEATURES.md`）。
@@ -60,17 +74,18 @@
 
 ### 1.7 依赖与品牌资源
 
-- `package-lock.json`、`Cargo.lock` 锁定依赖；字体为随项目分发的 OFL 许可资源，不捆绑 Minecraft 游戏文件。
+- `package-lock.json`、`Cargo.lock` 锁定依赖；仓库根 `LICENSE` 为 MIT，字体为随项目分发的 OFL 许可资源，不捆绑 Minecraft 游戏文件。
 - 新增 Rust 依赖限定为认证/下载完整性所需：`ureq = 2.12.1`（HTTPS 客户端）、`sha2 = 0.10.9`、`sha1 = 0.10.6`、`rand = 0.8.5`；不升级既有 Tauri 主版本。
 
 ## 2. 后续阶段强制要求
 
-### 下载与安装（后续）
+### 下载与安装（已实施，后续增强继续遵守）
 
-- 不捆绑未经授权的 Minecraft 游戏文件；从 Mojang/Forge 官方或可信镜像获取元数据、Libraries、Assets 与 Forge 安装器。
+- 不捆绑未经授权的 Minecraft 游戏文件；从 Mojang/Forge 官方来源获取元数据、Libraries、Assets 与 Forge 安装器。
 - 所有路径经规范化、根目录约束、拒绝穿越/符号链接；写入使用临时文件 + 原子替换，不覆盖未知用户文件。
-- 所有下载文件按官方元数据进行 SHA-1（Minecraft 元数据）或 SHA-256（更新包等）校验；下载完成后先验证再进入运行态，失败可安全重试。
+- 所有下载文件按官方元数据进行 SHA-1（Minecraft 元数据）校验，支持 SHA-256；下载完成后先验证再进入运行态，失败可安全重试。
 - 下载器拒绝不安全重定向/非预期协议，限制并发与文件大小；错误日志不包含凭证。
+- 日志与崩溃报告只读访问受管日志目录；不得为日志界面开放任意路径读取或 Shell 命令。
 
 ### 启动与更新（后续）
 

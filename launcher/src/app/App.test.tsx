@@ -71,6 +71,7 @@ function mockHealthyBackend() {
     if (command === 'instances_list') return [];
     if (command === 'installs_list') return [];
     if (command === 'downloads_list') return [];
+    if (command === 'logs_list') return [];
     if (command === 'game_status') {
       return {
         state: 'idle', instanceId: null, instanceName: null, pid: null, startedAt: null,
@@ -160,7 +161,7 @@ describe('Spyglass Launcher App', () => {
     expect(mockedInvoke).toHaveBeenCalledWith('launch_game', {});
   });
 
-  it('navigates between Home, real Accounts and planned pages through the icon rail', async () => {
+  it('navigates between real Accounts, Downloads, Logs and About pages through the icon rail', async () => {
     mockHealthyBackend();
     render(<App />);
     await screen.findByText('pong');
@@ -175,9 +176,21 @@ describe('Spyglass Launcher App', () => {
     expect(await screen.findByRole('heading', { level: 2, name: '下载与安装' })).toBeInTheDocument();
     expect(await screen.findByText('还没有安装任务')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Downloads' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Logs' }));
+    expect(await screen.findByRole('heading', { level: 2, name: '日志与崩溃报告' })).toBeInTheDocument();
+    expect(await screen.findByText('还没有日志文件')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Logs' })).toBeInTheDocument();
+    expect(mockedInvoke).toHaveBeenCalledWith('logs_list');
+
     fireEvent.click(screen.getByRole('button', { name: 'About' }));
-    expect(await screen.findByText('SCHEDULED · PHASE 2')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '返回 Home' }));
+    expect(await screen.findByRole('heading', { level: 2, name: '关于 Spyglass' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Spyglass Launcher' })).toBeInTheDocument();
+    expect(screen.getByText('启动器版本').parentElement).toHaveTextContent('v0.1.0');
+    expect(screen.getByText('Development（开发构建）')).toBeInTheDocument();
+    expect(screen.queryByText(/SCHEDULED/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Home' }));
     expect(await screen.findByText('pong')).toBeInTheDocument();
     expect(window.location.hash).toBe('#/home');
   });

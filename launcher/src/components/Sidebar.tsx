@@ -4,6 +4,7 @@ import {
   CloudDownload,
   House,
   Info,
+  ScrollText,
   Settings2,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -23,11 +24,12 @@ export const NAV_ITEMS: readonly NavEntry[] = [
   { id: 'accounts', label: 'Accounts', caption: 'Microsoft 账号', icon: CircleUserRound, phase: 'Phase 4' },
   { id: 'versions', label: 'Versions', caption: '版本与游戏实例', icon: Boxes, phase: 'Phase 5' },
   { id: 'downloads', label: 'Downloads', caption: '下载与校验', icon: CloudDownload, phase: 'Phase 5' },
+  { id: 'logs', label: 'Logs', caption: '日志与崩溃报告', icon: ScrollText, phase: 'Phase 2' },
   { id: 'settings', label: 'Settings', caption: 'Java 与启动参数', icon: Settings2, phase: 'Phase 3' },
   { id: 'about', label: 'About', caption: '品牌与许可证', icon: Info, phase: 'Phase 2' },
 ];
 
-const PRIMARY_ROUTES: readonly RouteId[] = ['home', 'accounts', 'versions', 'downloads'];
+const PRIMARY_ROUTES: readonly RouteId[] = ['home', 'accounts', 'versions', 'downloads', 'logs'];
 const SECONDARY_ROUTES: readonly RouteId[] = ['settings', 'about'];
 
 interface SidebarProps {

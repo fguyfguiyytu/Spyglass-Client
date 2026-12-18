@@ -1,10 +1,11 @@
-export type RouteId = 'home' | 'accounts' | 'versions' | 'downloads' | 'settings' | 'about';
+export type RouteId = 'home' | 'accounts' | 'versions' | 'downloads' | 'logs' | 'settings' | 'about';
 
 export const ROUTES: readonly RouteId[] = [
   'home',
   'accounts',
   'versions',
   'downloads',
+  'logs',
   'settings',
   'about',
 ];
