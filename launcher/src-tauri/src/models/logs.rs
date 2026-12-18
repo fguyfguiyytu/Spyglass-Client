@@ -20,3 +20,12 @@ pub struct LogReadResult {
     pub content: String,
     pub truncated: bool,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct LogExportResult {
+    pub file_name: String,
+    pub relative_path: String,
+    pub size_bytes: u64,
+    pub included_files: u32,
+}

@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { invoke } from '@tauri-apps/api/core';
 import {
   LogsPage,
+  classifyLogLine,
   describeLogCategory,
   describeLogTitle,
   formatLogBytes,
@@ -78,6 +79,9 @@ function mockLogs(entries: LogFileEntry[] = ENTRIES) {
       return { entry, content: content.content, truncated: content.truncated } satisfies LogReadResult;
     }
     if (command === 'logs_reveal') return undefined;
+    if (command === 'logs_export') {
+      return { fileName: 'spyglass-logs-1.zip', relativePath: 'logs/exports/spyglass-logs-1.zip', sizeBytes: 2048, includedFiles: entries.length };
+    }
     throw new Error(`Unexpected command: ${String(command)}`);
   };
   mockedInvoke.mockImplementation(implementation);
@@ -107,6 +111,10 @@ describe('LogsPage real log viewer', () => {
     expect(describeLogTitle(CRASH)).toBe('崩溃报告 · 2026-12-18_12.00.00-client');
     expect(describeLogCategory('install')).toBe('安装');
     expect(describeLogCategory('unknown')).toBe('unknown');
+    expect(classifyLogLine('[12:00:00] [Client thread/ERROR]: boom')).toBe('ERROR');
+    expect(classifyLogLine('[12:00:00] [Client thread/WARN]: slow')).toBe('WARN');
+    expect(classifyLogLine('[INFO] [launcher] started')).toBe('INFO');
+    expect(classifyLogLine('plain crash line')).toBe('OTHER');
   });
 
   it('lists real files, selects the newest log and reads the chosen entry', async () => {
@@ -196,6 +204,84 @@ describe('LogsPage real log viewer', () => {
     expect(screen.queryByText('已请求打开启动器日志文件夹。')).not.toBeInTheDocument();
   });
 
+  it('searches files and filters displayed log lines by keyword and level', async () => {
+    const multi = '[170] [INFO] [launcher] started\n[171] [WARN] [downloads] slow response\n[172] [ERROR] [game] launch failed\nplain crash line';
+    const base = mockLogs();
+    mockedInvoke.mockImplementation(async (command: unknown, args?: unknown) => {
+      if (command === 'logs_read' && (args as { entryId?: string })?.entryId === CRASH.id) {
+        return { entry: CRASH, content: multi, truncated: false } satisfies LogReadResult;
+      }
+      return base(command, args);
+    });
+    render(<LogsPage />);
+    await waitFor(() => expect(screen.getByLabelText('日志文本内容')).toBeInTheDocument());
+    expect(screen.getByLabelText('日志文本内容').textContent).toBe(multi);
+    expect(screen.getByText('共 4 行')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('搜索当前日志内容'), { target: { value: 'FAILED' } });
+    expect(screen.getByLabelText('日志文本内容')).toHaveTextContent('[172] [ERROR] [game] launch failed');
+    expect(screen.getByLabelText('日志文本内容')).not.toHaveTextContent('slow response');
+    expect(screen.getByText('显示 1 / 4 行')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('日志级别筛选'), { target: { value: 'ERROR' } });
+    expect(screen.getByText('显示 1 / 4 行')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('搜索当前日志内容'), { target: { value: 'slow' } });
+    expect(screen.getByText('当前筛选条件下没有匹配的日志行。')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('日志级别筛选'), { target: { value: 'all' } });
+    expect(screen.getByLabelText('日志文本内容')).toHaveTextContent('slow response');
+
+    fireEvent.change(screen.getByLabelText('搜索日志文件'), { target: { value: 'PvP 1.8.9' } });
+    expect(await screen.findByText('3 / 4 个文件')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /启动器运行日志/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /安装日志/ })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('搜索日志文件'), { target: { value: '不存在的日志xyz' } });
+    expect(screen.getByText('没有匹配的日志')).toBeInTheDocument();
+    expect(screen.getByText('0 / 4 个文件')).toBeInTheDocument();
+  });
+
+  it('toggles live follow and polls the selected log periodically', async () => {
+    let readCalls = 0;
+    const base = mockLogs();
+    mockedInvoke.mockImplementation(async (command: unknown, args?: unknown) => {
+      if (command === 'logs_read') {
+        readCalls++;
+        const entryId = (args as { entryId?: string })?.entryId ?? '';
+        return { entry: entryId === CRASH.id ? CRASH : LAUNCHER, content: CONTENTS[entryId]?.content ?? '', truncated: false };
+      }
+      return base(command, args);
+    });
+    render(<LogsPage />);
+    expect(await screen.findByText(CONTENTS[CRASH.id].content)).toBeInTheDocument();
+    const initialCalls = readCalls;
+    const followButton = screen.getByRole('button', { name: '实时跟随' });
+    expect(followButton).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(followButton);
+    const activeButton = screen.getByRole('button', { name: '实时跟随中' });
+    expect(activeButton).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(readCalls).toBeGreaterThanOrEqual(initialCalls + 2), { timeout: 2500 });
+    expect(screen.getByText(CONTENTS[CRASH.id].content)).toBeInTheDocument();
+    fireEvent.click(activeButton);
+    expect(screen.getByRole('button', { name: '实时跟随' })).toHaveAttribute('aria-pressed', 'false');
+    const callsAfterStop = readCalls;
+    await new Promise((resolve) => window.setTimeout(resolve, 1100));
+    expect(readCalls).toBe(callsAfterStop);
+  });
+
+  it('exports all or selected logs and shows the managed archive result', async () => {
+    mockLogs();
+    render(<LogsPage />);
+    expect(await screen.findByText(CONTENTS[CRASH.id].content)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '导出全部' }));
+    expect(await screen.findByText(/已导出 4 个日志到 logs\/exports\/spyglass-logs-1\.zip（2\.0 KB）。/)).toBeInTheDocument();
+    expect(mockedInvoke).toHaveBeenCalledWith('logs_export', { entryId: null });
+
+    fireEvent.click(screen.getByRole('button', { name: '导出' }));
+    await waitFor(() => expect(mockedInvoke).toHaveBeenCalledWith('logs_export', { entryId: CRASH.id }));
+    expect(screen.getByText(/已导出 4 个日志到/)).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('surfaces list failures and lets the user retry', async () => {
     let listCalls = 0;
     mockedInvoke.mockImplementation(async (command: unknown) => {
@@ -205,6 +291,7 @@ describe('LogsPage real log viewer', () => {
         return [LAUNCHER];
       }
       if (command === 'logs_read') return { entry: LAUNCHER, content: CONTENTS[LAUNCHER.id].content, truncated: false };
+      if (command === 'logs_export') return { fileName: 'x.zip', relativePath: 'logs/exports/x.zip', sizeBytes: 1, includedFiles: 1 };
       throw new Error(`Unexpected command: ${String(command)}`);
     });
     render(<LogsPage />);

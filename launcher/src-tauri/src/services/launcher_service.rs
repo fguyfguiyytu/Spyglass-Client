@@ -83,8 +83,16 @@ impl LauncherService {
             .selected_path
             .ok_or_else(|| "未检测到兼容 Minecraft 1.8.9 的 Java 8，请先在 Settings 中配置".to_string())?;
         let session = self.auth.launch_session(None)?;
-        let settings = self.settings.load_view().settings;
-        let spec = build_launch_command(&instance, &java_path, &settings, &session)?;
+        let view = self.settings.load_view();
+        let settings = view.settings;
+        let spec = build_launch_command(
+            &instance,
+            &java_path,
+            &settings,
+            &session,
+            Some(Path::new(&view.default_game_directory)),
+            Some(Path::new(&view.default_cache_directory)),
+        )?;
         let log_path = spec.log_path.clone();
         if let Some(parent) = log_path.parent() {
             fs::create_dir_all(parent).map_err(|_| "无法创建游戏日志目录".to_string())?;
@@ -210,6 +218,8 @@ fn build_launch_command(
     java_path: &str,
     settings: &crate::models::settings::LauncherSettings,
     session: &LaunchSession,
+    default_game_dir: Option<&Path>,
+    default_cache_dir: Option<&Path>,
 ) -> Result<LaunchCommand, String> {
     let instance_dir = fs::canonicalize(&instance.directory).map_err(|_| "实例目录不存在".to_string())?;
     if !instance_dir.join(".spyglass-installed").is_file() {
@@ -281,11 +291,37 @@ fn build_launch_command(
     if !natives_dir.is_dir() {
         return Err("缺少已解压的 natives 原生库目录".to_string());
     }
-    let assets_dir = instance_dir.join("assets");
     let asset_index_id = base_json
         .pointer("/assetIndex/id")
         .and_then(Value::as_str)
         .ok_or_else(|| "版本 JSON 缺少 assetIndex.id".to_string())?;
+    let configured_game = settings
+        .game_directory
+        .as_deref()
+        .map(PathBuf::from)
+        .or_else(|| default_game_dir.map(Path::to_path_buf))
+        .unwrap_or_else(|| instance_dir.clone());
+    fs::create_dir_all(&configured_game).map_err(|_| "无法创建游戏目录".to_string())?;
+    let game_link = fs::symlink_metadata(&configured_game).map_err(|_| "无法读取游戏目录".to_string())?;
+    if game_link.file_type().is_symlink() || !game_link.is_dir() {
+        return Err("游戏目录不安全或不是目录".to_string());
+    }
+    let game_dir = fs::canonicalize(&configured_game).map_err(|_| "无法解析游戏目录".to_string())?;
+    let configured_cache = settings
+        .cache_directory
+        .as_deref()
+        .map(PathBuf::from)
+        .or_else(|| default_cache_dir.map(Path::to_path_buf));
+    let assets_dir = match configured_cache {
+        Some(candidate) if candidate.join("indexes").join(format!("{}.json", asset_index_id)).is_file() => {
+            let link = fs::symlink_metadata(&candidate).map_err(|_| "无法读取资源缓存目录".to_string())?;
+            if link.file_type().is_symlink() || !link.is_dir() {
+                return Err("资源缓存目录不安全或不是目录".to_string());
+            }
+            fs::canonicalize(&candidate).map_err(|_| "无法解析资源缓存目录".to_string())?
+        }
+        _ => instance_dir.join("assets"),
+    };
     if !assets_dir.join("indexes").join(format!("{}.json", asset_index_id)).is_file() {
         return Err("缺少 Minecraft 资源索引文件".to_string());
     }
@@ -309,7 +345,7 @@ fn build_launch_command(
     let replacements: [(&str, String); 10] = [
         ("${auth_player_name}", session.name.clone()),
         ("${version_name}", forge_id.clone()),
-        ("${game_directory}", plain_path(&instance_dir)),
+        ("${game_directory}", plain_path(&game_dir)),
         ("${assets_root}", plain_path(&assets_dir)),
         ("${assets_index_name}", asset_index_id.to_string()),
         ("${auth_uuid}", session.profile_id.clone()),
@@ -340,7 +376,7 @@ fn build_launch_command(
     Ok(LaunchCommand {
         executable: java_path.to_string(),
         args,
-        working_dir: instance_dir.clone(),
+        working_dir: game_dir.clone(),
         log_path: instance_dir.join("logs").join(format!("game-{}.log", unix_time_ms())),
     })
 }
@@ -448,7 +484,7 @@ mod tests {
         settings.min_memory_mb = 512;
         settings.max_memory_mb = 2048;
         settings.jvm_arguments = vec!["-XX:+UseG1GC".to_string()];
-        let spec = build_launch_command(&instance, "java.exe", &settings, &session).unwrap();
+        let spec = build_launch_command(&instance, "java.exe", &settings, &session, None, None).unwrap();
         assert_eq!("java.exe", spec.executable);
         assert!(spec.working_dir.ends_with("instance"));
         let cp_index = spec.args.iter().position(|arg| arg == "-cp").unwrap();
@@ -471,6 +507,40 @@ mod tests {
     }
 
     #[test]
+    fn uses_configured_game_and_cache_directories_when_present() {
+        let (root, instance) = temp_instance("custom-dirs");
+        let custom_game = root.join("custom-game");
+        let custom_cache = root.join("custom-cache");
+        fs::create_dir_all(custom_cache.join("indexes")).unwrap();
+        fs::write(custom_cache.join("indexes").join("1.8.json"), b"{}").unwrap();
+        let session = LaunchSession {
+            profile_id: "abcdef0123456789abcdef0123456789".to_string(),
+            name: "TestPlayer".to_string(),
+            access_token: "dummy-access-token-for-unit-test".to_string(),
+        };
+        let mut settings = LauncherSettings::default();
+        settings.game_directory = Some(custom_game.to_string_lossy().into_owned());
+        settings.cache_directory = Some(custom_cache.to_string_lossy().into_owned());
+        let default_game = root.join("default-game");
+        let default_cache = root.join("default-cache");
+        let spec = build_launch_command(&instance, "java.exe", &settings, &session, Some(&default_game), Some(&default_cache)).unwrap();
+        let game = fs::canonicalize(&custom_game).unwrap();
+        let cache = fs::canonicalize(&custom_cache).unwrap();
+        assert_eq!(spec.working_dir, game);
+        assert!(spec.args.iter().any(|arg| arg == &plain_path(&game)));
+        assert!(spec.args.iter().any(|arg| arg == &plain_path(&cache)));
+        assert!(!spec.args.iter().any(|arg| arg == &plain_path(&default_game)));
+        assert!(!default_game.exists());
+
+        settings.game_directory = None;
+        settings.cache_directory = None;
+        let spec = build_launch_command(&instance, "java.exe", &settings, &session, Some(&default_game), Some(&default_cache)).unwrap();
+        assert_eq!(spec.working_dir, fs::canonicalize(&default_game).unwrap());
+        assert!(spec.args.iter().any(|arg| arg.ends_with("instance\\assets") || arg.ends_with("instance/assets")));
+        fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
     fn refuses_to_build_command_for_uninstalled_instance() {
         let (root, mut instance) = temp_instance("uninstalled");
         fs::remove_file(Path::new(&instance.directory).join(".spyglass-installed")).unwrap();
@@ -480,7 +550,7 @@ mod tests {
             name: "Test".to_string(),
             access_token: "token".to_string(),
         };
-        let error = match build_launch_command(&instance, "java.exe", &LauncherSettings::default(), &session) {
+        let error = match build_launch_command(&instance, "java.exe", &LauncherSettings::default(), &session, None, None) {
             Err(error) => error,
             Ok(_) => panic!("expected launch command to be rejected"),
         };

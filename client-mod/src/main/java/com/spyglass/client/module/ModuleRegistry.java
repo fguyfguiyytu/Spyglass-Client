@@ -1,9 +1,19 @@
 package com.spyglass.client.module;
 
 import com.spyglass.client.module.modules.movement.AutoSprintModule;
+import com.spyglass.client.module.modules.render.ArmorStatusModule;
+import com.spyglass.client.module.modules.render.BlockOverlayModule;
+import com.spyglass.client.module.modules.render.DirectionHudModule;
+import com.spyglass.client.module.modules.render.FirstPersonAnimationsModule;
+import com.spyglass.client.module.modules.render.FreelookModule;
 import com.spyglass.client.module.modules.render.FullbrightModule;
+import com.spyglass.client.module.modules.render.HitIndicatorModule;
 import com.spyglass.client.module.modules.render.HudThemeModule;
+import com.spyglass.client.module.modules.render.ItemPhysicsModule;
+import com.spyglass.client.module.modules.render.MotionBlurModule;
+import com.spyglass.client.module.modules.render.ScoreboardHudModule;
 import com.spyglass.client.module.modules.render.ThemeModule;
+import com.spyglass.client.module.modules.render.ZoomModule;
 import com.spyglass.client.module.modules.misc.NotificationModule;
 
 import java.util.Objects;
@@ -31,7 +41,17 @@ public final class ModuleRegistry {
                 new FullbrightModule(),
                 new HudThemeModule(),
                 new NotificationModule(),
-                new ThemeModule()
+                new ThemeModule(),
+                new HitIndicatorModule(),
+                new DirectionHudModule(),
+                new ArmorStatusModule(),
+                new ZoomModule(),
+                new ItemPhysicsModule(),
+                new FirstPersonAnimationsModule(),
+                new MotionBlurModule(),
+                new ScoreboardHudModule(),
+                new BlockOverlayModule(),
+                new FreelookModule()
         );
     }
 }

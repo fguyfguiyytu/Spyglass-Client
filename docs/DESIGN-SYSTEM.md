@@ -1,6 +1,6 @@
 # Spyglass 视觉设计系统
 
-Launcher 采用 **简约赛博科技（Minimal Cyber）** 视觉语言：以现代游戏启动台的轻量布局为骨架，保留深色背景、克制的青色/紫色点缀与流畅动画，不堆叠仪表盘式指标卡和装饰。禁止像素风、8-bit 风格、马赛克图标和像素字体。设计变量定义在 [launcher/src/styles/global.css](../launcher/src/styles/global.css) 顶部的 `:root`。
+品牌标志采用用户提供的 **几何 S 单字母图标**：深空黑圆角方形底，字母由青/蓝/紫多面体、三角形、网格线、同心弧与斜线条纹密集构成；透明圆角 PNG/SVG 位于 `launcher/src/assets/brand/` 与 `docs/brand/`，并用于侧栏、Hero、About 与全套应用图标。Launcher 采用 **简约赛博科技（Minimal Cyber）** 视觉语言：以现代游戏启动台的轻量布局为骨架，保留深色背景、克制的青色/紫色点缀与流畅动画，不堆叠仪表盘式指标卡和装饰。禁止像素风、8-bit 风格、马赛克图标和像素字体。设计变量定义在 [launcher/src/styles/global.css](../launcher/src/styles/global.css) 顶部的 `:root`。
 
 ## 1. 色彩规范
 

@@ -10,6 +10,8 @@ import com.spyglass.client.render.RenderColor;
 import com.spyglass.client.render.RenderManager;
 import com.spyglass.client.render.RenderUtils;
 import com.spyglass.client.render.font.UiFont;
+import com.spyglass.client.hud.components.CrosshairHud;
+import com.spyglass.client.hud.components.TargetHud;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.ScaledResolution;
 import org.lwjgl.input.Keyboard;
@@ -78,7 +80,18 @@ public final class HudEditorScreen extends GuiScreen {
             HudStyle.ACCENT_ROSE, HudStyle.STATUS_WARN
     };
 
-    private enum PropertyDrag { NONE, SCALE, OPACITY, HUE }
+    private enum PropertyDrag {
+        NONE, SCALE, OPACITY, HUE, CROSS_GAP, CROSS_LENGTH, CROSS_THICKNESS, CROSS_DOT
+    }
+
+    private float crossStyleX, crossStyleY, crossStyleW;
+    private float crossOutlineX, crossOutlineY, crossOutlineW;
+    private float crossGapX, crossGapY, crossGapW;
+    private float crossLengthX, crossLengthY, crossLengthW;
+    private float crossThicknessX, crossThicknessY, crossThicknessW;
+    private float crossDotX, crossDotY, crossDotW;
+    private float targetButtonsX, targetButtonsY, targetButtonW;
+    private static final String[] TARGET_LABELS = {"Name", "Health", "Distance", "Armor", "Head", "Anim"};
 
     private PropertyDrag propertyDrag = PropertyDrag.NONE;
     private float panelX;
@@ -419,6 +432,53 @@ public final class HudEditorScreen extends GuiScreen {
         hueY = drawHueSlider(hsv[0], cy);
         cy += 21.0F;
 
+        if (selected instanceof CrosshairHud) {
+            CrosshairHud crosshair = (CrosshairHud) selected;
+            float halfW = (controlsW - gap) * 0.5F;
+            crossStyleX = controlsX;
+            crossStyleY = cy;
+            crossStyleW = halfW;
+            crossOutlineX = controlsX + halfW + gap;
+            crossOutlineY = cy;
+            crossOutlineW = halfW;
+            drawPropertyButton("cross:style", crossStyleX, crossStyleY, crossStyleW,
+                    "Style " + shortStyle(crosshair.getStyle()), true);
+            drawPropertyButton("cross:outline", crossOutlineX, crossOutlineY, crossOutlineW, "Outline",
+                    crosshair.hasOutline());
+            cy += CONTROL_HEIGHT + 5.0F;
+
+            crossGapX = controlsX; crossGapW = controlsW;
+            crossGapY = drawSliderBlock("Gap", String.format(java.util.Locale.ROOT, "%.2f px", crosshair.getGap()),
+                    crossGapX, cy, crossGapW, clamp(crosshair.getGap() / CrosshairHud.MAX_GAP, 0.0F, 1.0F), -1.0F);
+            cy += 21.0F;
+            crossLengthX = controlsX; crossLengthW = controlsW;
+            crossLengthY = drawSliderBlock("Length", String.format(java.util.Locale.ROOT, "%.2f px", crosshair.getLength()),
+                    crossLengthX, cy, crossLengthW, clamp((crosshair.getLength() - 1.0F) / (CrosshairHud.MAX_LENGTH - 1.0F), 0.0F, 1.0F), -1.0F);
+            cy += 21.0F;
+            crossThicknessX = controlsX; crossThicknessW = controlsW;
+            crossThicknessY = drawSliderBlock("Thickness", String.format(java.util.Locale.ROOT, "%.2f px", crosshair.getThickness()),
+                    crossThicknessX, cy, crossThicknessW, clamp((crosshair.getThickness() - 0.5F) / (CrosshairHud.MAX_THICKNESS - 0.5F), 0.0F, 1.0F), -1.0F);
+            cy += 21.0F;
+            crossDotX = controlsX; crossDotW = controlsW;
+            crossDotY = drawSliderBlock("Dot Size", String.format(java.util.Locale.ROOT, "%.2f px", crosshair.getDotSize()),
+                    crossDotX, cy, crossDotW, clamp((crosshair.getDotSize() - 1.0F) / (CrosshairHud.MAX_DOT - 1.0F), 0.0F, 1.0F), -1.0F);
+            cy += 23.0F;
+        } else if (selected instanceof TargetHud) {
+            TargetHud target = (TargetHud) selected;
+            targetButtonsX = controlsX;
+            targetButtonsY = cy;
+            targetButtonW = (controlsW - gap) * 0.5F;
+            boolean[] states = {target.isShowName(), target.isShowHealth(), target.isShowDistance(),
+                    target.isShowArmor(), target.isShowPlayerHead(), target.isHealthAnimation()};
+            for (int index = 0; index < TARGET_LABELS.length; index++) {
+                int column = index % 2;
+                int row = index / 2;
+                drawPropertyButton("target:" + index, targetButtonsX + column * (targetButtonW + gap),
+                        targetButtonsY + row * (CONTROL_HEIGHT + 4.0F), targetButtonW, TARGET_LABELS[index], states[index]);
+            }
+            cy += 3.0F * (CONTROL_HEIGHT + 4.0F) + 3.0F;
+        }
+
         if (panelHeight >= 178.0F) {
             String position = String.format(java.util.Locale.ROOT, "Position  X %.3f   Y %.3f",
                     selected.getPositionX(), selected.getPositionY());
@@ -502,6 +562,18 @@ public final class HudEditorScreen extends GuiScreen {
         UiFont.BODY_STRONG.draw(shown, x + (width - tw) * 0.5F, y + (CONTROL_HEIGHT - th) * 0.5F + 0.1F, 7.1F, text);
     }
 
+    private static String shortStyle(CrosshairHud.CrosshairStyle style) {
+        switch (style) {
+            case CROSS:
+                return "Cross";
+            case DOT:
+                return "Dot";
+            case CROSS_DOT:
+            default:
+                return "CrossDot";
+        }
+    }
+
     private static String ellipsize(UiFont font, String text, float size, float maxWidth) {
         if (text == null || font.width(text, size) <= maxWidth) {
             return text == null ? "" : text;
@@ -555,12 +627,66 @@ public final class HudEditorScreen extends GuiScreen {
         } else if (mx >= hueX && mx <= hueX + hueW && my >= hueY - 5.0F && my <= hueY + 7.0F) {
             propertyDrag = PropertyDrag.HUE;
             updatePropertyDrag(mx);
+        } else if (selected instanceof CrosshairHud) {
+            CrosshairHud crosshair = (CrosshairHud) selected;
+            if (pointInRect(mx, my, crossStyleX, crossStyleY, crossStyleW, CONTROL_HEIGHT)) {
+                CrosshairHud.CrosshairStyle current = crosshair.getStyle();
+                crosshair.setStyle(current == CrosshairHud.CrosshairStyle.CROSS ? CrosshairHud.CrosshairStyle.DOT
+                        : current == CrosshairHud.CrosshairStyle.DOT ? CrosshairHud.CrosshairStyle.CROSS_DOT
+                        : CrosshairHud.CrosshairStyle.CROSS);
+                dragging = null;
+            } else if (pointInRect(mx, my, crossOutlineX, crossOutlineY, crossOutlineW, CONTROL_HEIGHT)) {
+                crosshair.setOutline(!crosshair.hasOutline());
+                dragging = null;
+            } else if (overSlider(mx, my, crossGapX, crossGapY, crossGapW)) {
+                propertyDrag = PropertyDrag.CROSS_GAP;
+                updatePropertyDrag(mx);
+            } else if (overSlider(mx, my, crossLengthX, crossLengthY, crossLengthW)) {
+                propertyDrag = PropertyDrag.CROSS_LENGTH;
+                updatePropertyDrag(mx);
+            } else if (overSlider(mx, my, crossThicknessX, crossThicknessY, crossThicknessW)) {
+                propertyDrag = PropertyDrag.CROSS_THICKNESS;
+                updatePropertyDrag(mx);
+            } else if (overSlider(mx, my, crossDotX, crossDotY, crossDotW)) {
+                propertyDrag = PropertyDrag.CROSS_DOT;
+                updatePropertyDrag(mx);
+            } else if (pointInRect(mx, my, resetCompX, resetCompY, resetCompW, CONTROL_HEIGHT)) {
+                handleResetComponent();
+            }
+        } else if (selected instanceof TargetHud && pointInRect(mx, my, targetButtonsX, targetButtonsY,
+                targetButtonW * 2.0F + 4.0F, 3.0F * (CONTROL_HEIGHT + 4.0F))) {
+            TargetHud target = (TargetHud) selected;
+            int column = mx >= targetButtonsX + targetButtonW + 4.0F ? 1 : 0;
+            int row = (int) Math.floor((my - targetButtonsY) / (CONTROL_HEIGHT + 4.0F));
+            int index = row * 2 + column;
+            if (row >= 0 && row < 3 && index >= 0 && index < TARGET_LABELS.length
+                    && pointInRect(mx, my, targetButtonsX + column * (targetButtonW + 4.0F),
+                    targetButtonsY + row * (CONTROL_HEIGHT + 4.0F), targetButtonW, CONTROL_HEIGHT)) {
+                switch (index) {
+                    case 0: target.setShowName(!target.isShowName()); break;
+                    case 1: target.setShowHealth(!target.isShowHealth()); break;
+                    case 2: target.setShowDistance(!target.isShowDistance()); break;
+                    case 3: target.setShowArmor(!target.isShowArmor()); break;
+                    case 4: target.setShowPlayerHead(!target.isShowPlayerHead()); break;
+                    case 5: target.setHealthAnimation(!target.isHealthAnimation()); break;
+                    default: break;
+                }
+                dragging = null;
+            }
         } else if (pointInRect(mx, my, resetCompX, resetCompY, resetCompW, CONTROL_HEIGHT)) {
-            String name = selected.getDisplayName();
-            selected.resetComponentDefaults();
-            dragging = null;
-            NotificationManager.success("HUD", name + " reset to defaults");
+            handleResetComponent();
         }
+    }
+
+    private static boolean overSlider(float mx, float my, float x, float y, float width) {
+        return mx >= x && mx <= x + width && my >= y - 5.0F && my <= y + 7.0F;
+    }
+
+    private void handleResetComponent() {
+        String name = selected.getDisplayName();
+        selected.resetComponentDefaults();
+        dragging = null;
+        NotificationManager.success("HUD", name + " reset to defaults");
     }
 
     private void updatePropertyDrag(float mx) {
@@ -579,6 +705,21 @@ public final class HudEditorScreen extends GuiScreen {
             float fraction = clamp((mx - hueX) / Math.max(1.0F, hueW), 0.0F, 1.0F);
             int alpha = selected.getColor().getAlpha();
             selected.setColor(ColorMath.hsvToColor(fraction * 360.0F, 0.58F, 0.86F, alpha));
+        } else if (selected instanceof CrosshairHud) {
+            CrosshairHud crosshair = (CrosshairHud) selected;
+            if (propertyDrag == PropertyDrag.CROSS_GAP) {
+                float fraction = clamp((mx - crossGapX) / Math.max(1.0F, crossGapW), 0.0F, 1.0F);
+                crosshair.setGap(Math.round(fraction * CrosshairHud.MAX_GAP * 20.0F) / 20.0F);
+            } else if (propertyDrag == PropertyDrag.CROSS_LENGTH) {
+                float fraction = clamp((mx - crossLengthX) / Math.max(1.0F, crossLengthW), 0.0F, 1.0F);
+                crosshair.setLength(Math.round((1.0F + fraction * (CrosshairHud.MAX_LENGTH - 1.0F)) * 20.0F) / 20.0F);
+            } else if (propertyDrag == PropertyDrag.CROSS_THICKNESS) {
+                float fraction = clamp((mx - crossThicknessX) / Math.max(1.0F, crossThicknessW), 0.0F, 1.0F);
+                crosshair.setThickness(Math.round((0.5F + fraction * (CrosshairHud.MAX_THICKNESS - 0.5F)) * 20.0F) / 20.0F);
+            } else if (propertyDrag == PropertyDrag.CROSS_DOT) {
+                float fraction = clamp((mx - crossDotX) / Math.max(1.0F, crossDotW), 0.0F, 1.0F);
+                crosshair.setDotSize(Math.round((1.0F + fraction * (CrosshairHud.MAX_DOT - 1.0F)) * 20.0F) / 20.0F);
+            }
         }
     }
 

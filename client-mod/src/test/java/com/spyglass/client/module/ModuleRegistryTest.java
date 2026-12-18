@@ -27,7 +27,7 @@ public class ModuleRegistryTest {
 
         ModuleRegistry.registerBuiltinModules(manager);
 
-        assertEquals(5, manager.getModuleCount());
+        assertEquals(15, manager.getModuleCount());
         Module sprint = manager.getModuleByName("Auto Sprint");
         Module fullbright = manager.getModuleByName("Fullbright");
         Module theme = manager.getModuleByName("HUD Theme");
@@ -62,6 +62,29 @@ public class ModuleRegistryTest {
         assertFalse(sprint.isEnabled());
         assertFalse(fullbright.isEnabled());
         assertFalse(theme.isEnabled());
+        String[] visualModules = {
+                "Hit Indicator", "Direction HUD", "Armor Status", "Zoom", "Item Physics",
+                "First Person Animations", "Motion Blur", "Scoreboard HUD", "Block Overlay", "Freelook"
+        };
+        for (String name : visualModules) {
+            Module module = manager.getModuleByName(name);
+            assertNotNull(name, module);
+            assertEquals(name, ModuleCategory.RENDER, module.getCategory());
+            assertFalse(name, module.isEnabled());
+        }
+        assertEquals(Keyboard.KEY_Z, manager.getModuleByName("Zoom").getKeybind().getKeyCode());
+        assertEquals(Keyboard.KEY_V, manager.getModuleByName("Freelook").getKeybind().getKeyCode());
+        assertFalse(manager.getModuleByName("Hit Indicator").getKeybind().isBound());
+        assertEquals(3, manager.getModuleByName("Hit Indicator").getSettings().size());
+        assertEquals(4, manager.getModuleByName("Direction HUD").getSettings().size());
+        assertEquals(4, manager.getModuleByName("Armor Status").getSettings().size());
+        assertEquals(2, manager.getModuleByName("Zoom").getSettings().size());
+        assertEquals(4, manager.getModuleByName("Item Physics").getSettings().size());
+        assertEquals(3, manager.getModuleByName("First Person Animations").getSettings().size());
+        assertEquals(3, manager.getModuleByName("Motion Blur").getSettings().size());
+        assertEquals(4, manager.getModuleByName("Scoreboard HUD").getSettings().size());
+        assertEquals(5, manager.getModuleByName("Block Overlay").getSettings().size());
+        assertEquals(1, manager.getModuleByName("Freelook").getSettings().size());
     }
 
     @Test

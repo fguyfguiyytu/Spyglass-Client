@@ -542,7 +542,7 @@ export function SettingsPage() {
             <div className="settings-section">
               <header>
                 <h3>Storage</h3>
-                <p>自定义游戏目录与资源缓存目录。留空时使用启动器默认数据目录；路径必须是绝对路径且不能包含 .. 或符号链接。</p>
+                <p>自定义游戏目录与资源缓存目录。留空时使用下方默认目录；路径必须是绝对路径且不能包含 .. 或符号链接。启动游戏时实际使用该游戏目录，新安装的资源索引与对象会写入该资源缓存目录。</p>
               </header>
               <label className="field">
                 <span>游戏根目录</span>
@@ -552,7 +552,7 @@ export function SettingsPage() {
                   placeholder={view?.defaultGameDirectory ?? ''}
                   onChange={(event) => update({ gameDirectory: event.target.value.trim() ? event.target.value : null })}
                 />
-                <small>留空使用默认：{view?.defaultGameDirectory}</small>
+                <small>留空使用默认并作为游戏运行目录（--gameDir）：{view?.defaultGameDirectory}</small>
               </label>
               <label className="field">
                 <span>资源缓存目录</span>
@@ -562,7 +562,7 @@ export function SettingsPage() {
                   placeholder={view?.defaultCacheDirectory ?? ''}
                   onChange={(event) => update({ cacheDirectory: event.target.value.trim() ? event.target.value : null })}
                 />
-                <small>留空使用默认：{view?.defaultCacheDirectory}</small>
+                <small>留空使用默认（新安装的资产与 Forge 缓存写入此目录，旧实例仍可使用实例内已有资源）：{view?.defaultCacheDirectory}</small>
               </label>
               <p className="settings-note">目录设置将用于后续的 Minecraft 实例、资源下载与缓存；当前阶段不会下载或改写其中的游戏文件。</p>
             </div>

@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, FileText, FolderOpen, LoaderCircle, RefreshCw } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangle, Download, FileText, FolderOpen, LoaderCircle, RefreshCw, Search } from 'lucide-react';
 import { describeError } from '../../services/backend';
-import { fetchLogs, readLog, revealLog } from '../../services/logs';
+import { exportLogs, fetchLogs, readLog, revealLog } from '../../services/logs';
 import type { LogCategory, LogFileEntry, LogReadResult } from '../../types/logs';
 
 type LogFilter = 'all' | LogCategory;
@@ -21,7 +21,24 @@ const CATEGORY_LABELS: Record<string, string> = {
   crash: '崩溃报告',
 };
 
+type LevelFilter = 'all' | 'ERROR' | 'WARN' | 'INFO';
+
 const POLL_INTERVAL_MS = 3000;
+const FOLLOW_INTERVAL_MS = 1000;
+
+const LEVEL_FILTERS: readonly { id: LevelFilter; label: string }[] = [
+  { id: 'all', label: '全部级别' },
+  { id: 'ERROR', label: '错误 ERROR' },
+  { id: 'WARN', label: '警告 WARN' },
+  { id: 'INFO', label: '信息 INFO' },
+];
+
+export function classifyLogLine(line: string): Exclude<LevelFilter, 'all'> | 'OTHER' {
+  if (/\b(ERROR|SEVERE|FATAL|EXCEPTION)\b/i.test(line)) return 'ERROR';
+  if (/\b(WARN|WARNING)\b/i.test(line)) return 'WARN';
+  if (/\b(INFO|DEBUG|TRACE)\b/i.test(line)) return 'INFO';
+  return 'OTHER';
+}
 
 export function formatLogBytes(value: number): string {
   if (!Number.isFinite(value) || value <= 0) return '0 B';
@@ -78,6 +95,13 @@ export function LogsPage() {
   const [revealPending, setRevealPending] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [fileQuery, setFileQuery] = useState('');
+  const [contentQuery, setContentQuery] = useState('');
+  const [levelFilter, setLevelFilter] = useState<LevelFilter>('all');
+  const [follow, setFollow] = useState(false);
+  const [followTick, setFollowTick] = useState(0);
+  const [exporting, setExporting] = useState(false);
+  const viewerRef = useRef<HTMLPreElement | null>(null);
 
   const refreshList = async (manual: boolean) => {
     if (manual) setRefreshing(true);
@@ -101,10 +125,20 @@ export function LogsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const visibleEntries = useMemo(
-    () => (category === 'all' ? entries : entries.filter((entry) => entry.category === category)),
-    [entries, category],
-  );
+  const visibleEntries = useMemo(() => {
+    const query = fileQuery.trim().toLowerCase();
+    return entries.filter((entry) => {
+      if (category !== 'all' && entry.category !== category) return false;
+      if (!query) return true;
+      return [
+        describeLogTitle(entry),
+        entry.title,
+        entry.instanceName ?? '',
+        entry.relativePath,
+        describeLogCategory(entry.category),
+      ].some((value) => value.toLowerCase().includes(query));
+    });
+  }, [entries, category, fileQuery]);
 
   useEffect(() => {
     setSelectedId((previous) => (
@@ -116,10 +150,16 @@ export function LogsPage() {
   const selectedVersion = selectedEntry
     ? `${selectedEntry.id}|${selectedEntry.sizeBytes}|${selectedEntry.modifiedAtMs}`
     : '';
+  const selectedEntryId = selectedEntry?.id ?? '';
 
   useEffect(() => {
     setNotice(null);
     setActionError(null);
+    setContentQuery('');
+    setLevelFilter('all');
+  }, [selectedEntryId]);
+
+  useEffect(() => {
     if (!selectedEntry) {
       setDetail(null);
       setReading(false);
@@ -129,7 +169,7 @@ export function LogsPage() {
     let cancelled = false;
     setReading(true);
     setReadError(null);
-    setDetail(null);
+    setDetail((previous) => (previous && previous.entry.id === selectedEntry.id ? previous : null));
     readLog(selectedEntry.id)
       .then((result) => {
         if (cancelled) return;
@@ -145,9 +185,40 @@ export function LogsPage() {
     return () => {
       cancelled = true;
     };
-    // `selectedVersion` captures the selected id, size and modification time.
+    // `selectedEntryId` and `follow` capture the current selection; `followTick` triggers background reads.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedVersion, reloadToken]);
+  }, [selectedVersion, reloadToken, followTick]);
+
+  useEffect(() => {
+    if (!follow || !selectedEntryId) return;
+    const timer = window.setInterval(() => setFollowTick((value) => value + 1), FOLLOW_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [follow, selectedEntryId]);
+
+  const currentDetail = detail && selectedEntry && detail.entry.id === selectedEntry.id ? detail : null;
+
+  const parsedLines = useMemo(() => {
+    if (!currentDetail) return [];
+    const lines = currentDetail.content.split('\n');
+    const query = contentQuery.trim().toLowerCase();
+    return lines
+      .map((line, index) => ({ line, index, level: classifyLogLine(line) }))
+      .filter((item) => {
+        if (levelFilter !== 'all' && item.level !== levelFilter) return false;
+        if (query && !item.line.toLowerCase().includes(query)) return false;
+        return true;
+      });
+  }, [currentDetail, contentQuery, levelFilter]);
+
+  const totalLineCount = currentDetail ? currentDetail.content.split('\n').length : 0;
+  const contentFiltered = contentQuery.trim().length > 0 || levelFilter !== 'all';
+  const filteredContent = useMemo(() => parsedLines.map((item) => item.line).join('\n'), [parsedLines]);
+
+  useEffect(() => {
+    if (follow && viewerRef.current && currentDetail) {
+      viewerRef.current.scrollTop = viewerRef.current.scrollHeight;
+    }
+  }, [follow, currentDetail, filteredContent]);
 
   const handleRefresh = () => {
     setReloadToken((value) => value + 1);
@@ -168,6 +239,27 @@ export function LogsPage() {
     }
   };
 
+  const handleExport = async (entryId: string | null) => {
+    setExporting(true);
+    setNotice(null);
+    setActionError(null);
+    try {
+      const result = await exportLogs(entryId);
+      setNotice(`已导出 ${result.includedFiles} 个日志到 ${result.relativePath}（${formatLogBytes(result.sizeBytes)}）。`);
+    } catch (error) {
+      setActionError(describeError(error));
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const toggleFollow = () => {
+    setFollow((previous) => {
+      if (!previous) setFollowTick((value) => value + 1);
+      return !previous;
+    });
+  };
+
   const hasEntries = entries.length > 0;
 
   return (
@@ -186,6 +278,15 @@ export function LogsPage() {
           >
             <FolderOpen size={14} aria-hidden="true" />
             打开日志文件夹
+          </button>
+          <button
+            type="button"
+            className="btn btn--small btn--secondary"
+            onClick={() => void handleExport(null)}
+            disabled={exporting || loading || !hasEntries}
+          >
+            <Download size={14} aria-hidden="true" />
+            导出全部
           </button>
           <button type="button" className="btn btn--small" onClick={handleRefresh} disabled={refreshing}>
             <RefreshCw size={14} className={refreshing ? 'spin' : undefined} aria-hidden="true" />
@@ -215,24 +316,36 @@ export function LogsPage() {
       )}
       {notice && <p className="logs-notice" role="status">{notice}</p>}
 
-      <div className="logs-tabs" role="group" aria-label="日志分类筛选">
-        {CATEGORY_TABS.map((tab) => {
-          const count = tab.id === 'all' ? entries.length : entries.filter((entry) => entry.category === tab.id).length;
-          const active = category === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              className={active ? 'logs-tab logs-tab--active' : 'logs-tab'}
-              aria-pressed={active}
-              aria-label={`筛选：${tab.label}`}
-              onClick={() => setCategory(tab.id)}
-            >
-              <span>{tab.label}</span>
-              <span className="logs-tab__count">{count}</span>
-            </button>
-          );
-        })}
+      <div className="logs-filter-row">
+        <div className="logs-tabs" role="group" aria-label="日志分类筛选">
+          {CATEGORY_TABS.map((tab) => {
+            const count = tab.id === 'all' ? entries.length : entries.filter((entry) => entry.category === tab.id).length;
+            const active = category === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                className={active ? 'logs-tab logs-tab--active' : 'logs-tab'}
+                aria-pressed={active}
+                aria-label={`筛选：${tab.label}`}
+                onClick={() => setCategory(tab.id)}
+              >
+                <span>{tab.label}</span>
+                <span className="logs-tab__count">{count}</span>
+              </button>
+            );
+          })}
+        </div>
+        <label className="logs-search">
+          <Search size={13} aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="搜索日志文件"
+            placeholder="搜索文件名、实例或路径"
+            value={fileQuery}
+            onChange={(event) => setFileQuery(event.target.value)}
+          />
+        </label>
       </div>
 
       {loading ? (
@@ -264,8 +377,12 @@ export function LogsPage() {
             {visibleEntries.length === 0 ? (
               <div className="versions-empty logs-filter-empty">
                 <FileText size={20} strokeWidth={1.6} aria-hidden="true" />
-                <strong>此分类下暂无日志</strong>
-                <span>切换到其他分类，或等待新的日志产生后刷新。</span>
+                <strong>{fileQuery.trim() ? '没有匹配的日志' : '此分类下暂无日志'}</strong>
+                <span>
+                  {fileQuery.trim()
+                    ? '尝试其他关键词，或清空搜索框后查看全部日志。'
+                    : '切换到其他分类，或等待新的日志产生后刷新。'}
+                </span>
               </div>
             ) : (
               <div className="logs-list">
@@ -323,18 +440,64 @@ export function LogsPage() {
                 <div className="logs-viewer__meta">
                   <span>大小 {formatLogBytes(selectedEntry.sizeBytes)}</span>
                   <span>修改于 {formatLogTimestamp(selectedEntry.modifiedAtMs)}</span>
+                  {currentDetail && (
+                    <span>
+                      {contentFiltered ? `显示 ${parsedLines.length} / ${totalLineCount} 行` : `共 ${totalLineCount} 行`}
+                    </span>
+                  )}
+                  {reading && currentDetail && (
+                    <span className="logs-refreshing">
+                      <LoaderCircle size={11} className="spin" aria-hidden="true" />
+                      更新中…
+                    </span>
+                  )}
                 </div>
-                {detail?.truncated && (
+                <div className="logs-viewer__tools">
+                  <label className="logs-search logs-search--viewer">
+                    <Search size={13} aria-hidden="true" />
+                    <input
+                      type="search"
+                      aria-label="搜索当前日志内容"
+                      placeholder="搜索当前日志内容"
+                      value={contentQuery}
+                      onChange={(event) => setContentQuery(event.target.value)}
+                    />
+                  </label>
+                  <select
+                    className="logs-level-select"
+                    aria-label="日志级别筛选"
+                    value={levelFilter}
+                    onChange={(event) => setLevelFilter(event.target.value as LevelFilter)}
+                  >
+                    {LEVEL_FILTERS.map((option) => (
+                      <option key={option.id} value={option.id}>{option.label}</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className={follow ? 'btn btn--small logs-follow logs-follow--active' : 'btn btn--small logs-follow'}
+                    aria-pressed={follow}
+                    onClick={toggleFollow}
+                  >
+                    <span className="logs-live-dot" aria-hidden="true" />
+                    {follow ? '实时跟随中' : '实时跟随'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn--small btn--secondary"
+                    onClick={() => void handleExport(selectedEntry.id)}
+                    disabled={exporting}
+                  >
+                    <Download size={14} aria-hidden="true" />
+                    导出
+                  </button>
+                </div>
+                {currentDetail?.truncated && (
                   <div className="logs-truncated-banner" role="status">
                     日志文件较大，仅显示最后 128 KiB 的内容；更早的内容请使用“在文件夹中显示”打开原文件查看。
                   </div>
                 )}
-                {reading ? (
-                  <div className="logs-viewer__state" role="status">
-                    <LoaderCircle size={18} className="spin" aria-hidden="true" />
-                    正在读取日志内容…
-                  </div>
-                ) : readError ? (
+                {readError ? (
                   <div className="alert accounts-alert logs-read-error" role="alert">
                     <AlertTriangle size={16} className="alert__icon" aria-hidden="true" />
                     <div className="alert__copy">
@@ -342,12 +505,19 @@ export function LogsPage() {
                       <p>{readError}</p>
                     </div>
                   </div>
-                ) : detail ? (
-                  detail.content.length > 0 ? (
-                    <pre className="logs-viewer__content" tabIndex={0} aria-label="日志内容">{detail.content}</pre>
-                  ) : (
+                ) : currentDetail ? (
+                  currentDetail.content.length === 0 ? (
                     <div className="logs-viewer__state">该日志文件当前为空。</div>
+                  ) : parsedLines.length === 0 ? (
+                    <div className="logs-viewer__state">当前筛选条件下没有匹配的日志行。</div>
+                  ) : (
+                    <pre ref={viewerRef} className="logs-viewer__content" tabIndex={0} aria-label="日志文本内容">{filteredContent}</pre>
                   )
+                ) : reading ? (
+                  <div className="logs-viewer__state" role="status">
+                    <LoaderCircle size={18} className="spin" aria-hidden="true" />
+                    正在读取日志内容…
+                  </div>
                 ) : null}
               </>
             ) : (

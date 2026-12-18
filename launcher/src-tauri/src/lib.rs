@@ -64,7 +64,7 @@ pub fn run() {
             app.manage(Arc::clone(&versions_service));
             let logs_service = Arc::new(LogsService::new(&data_root, Arc::clone(&versions_service), Arc::clone(&launcher_log))
                 .map_err(|error| std::io::Error::new(std::io::ErrorKind::Other, error))?);
-            app.manage(logs_service);
+            app.manage(Arc::clone(&logs_service));
             let hosts: Vec<String> = OFFICIAL_DOWNLOAD_HOSTS.iter().map(|host| host.to_string()).collect();
             let download_manager = DownloadManager::new_with_options(&data_root, hosts, false, 4, 2)
                 .map_err(|error| std::io::Error::new(std::io::ErrorKind::Other, error))?;
@@ -142,6 +142,7 @@ pub fn run() {
             .map_err(|error| std::io::Error::new(std::io::ErrorKind::Other, error))?;
             let game_handle = app.handle().clone();
             let game_log = Arc::clone(&launcher_log);
+            let crash_logs = Arc::clone(&logs_service);
             let last_game_states = Arc::new(Mutex::new(HashMap::<String, String>::new()));
             launcher_service.set_listener(Arc::new(move |snapshot| {
                 if let Ok(mut states) = last_game_states.lock() {
@@ -159,6 +160,21 @@ pub fn run() {
                             ),
                             "failed" => game_log.warn("game", format!("Game process failed: {}", snapshot.message)),
                             _ => {}
+                        }
+                        let abnormal = snapshot.state == "failed"
+                            || (snapshot.state == "exited" && snapshot.exit_code != Some(0));
+                        if abnormal {
+                            if let Some(instance_id) = snapshot.instance_id.as_deref() {
+                                if let Some(export) = crash_logs.auto_export_crash_bundle(instance_id) {
+                                    game_log.warn(
+                                        "game",
+                                        format!(
+                                            "Automatic crash bundle saved: {} ({} file(s), {} bytes)",
+                                            export.relative_path, export.included_files, export.size_bytes
+                                        ),
+                                    );
+                                }
+                            }
                         }
                     }
                 }
@@ -194,7 +210,8 @@ pub fn run() {
             commands::launcher::game_status,
             commands::logs::logs_list,
             commands::logs::logs_read,
-            commands::logs::logs_reveal
+            commands::logs::logs_reveal,
+            commands::logs::logs_export
         ])
         .run(tauri::generate_context!())
         .expect("error while running Spyglass Launcher");

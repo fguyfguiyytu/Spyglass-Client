@@ -21,9 +21,14 @@
 - 下载引擎（有界并发队列、SHA-1/SHA-256 校验、失败重试、受验证的 Range 续传、原子落盘、缓存复用、官方 HTTPS 主机白名单）已接入真实安装器与 Downloads 页面。
 - 真实 Minecraft 1.8.9 + Forge 11.15.1.2318 安装器：在最新 release 桌面窗口中创建并安装 `Spyglass 1.8.9` 实例成功，758 个基础文件经 SHA-1 校验、官方 Forge 安装器经校验后执行、14 个 natives、51 个库、722 个资产对象与完成标记均已在磁盘核验；Downloads 页面实时显示安装完成 100%。
 - JVM 启动与进程监控：结构化参数构建（Forge mainClass/tweakClass、classpath、内存/自定义 JVM 参数、宽度高度、占位符替换、Token 不泄露）、后台进程监控与 `game-status` 事件已实现；真实账号登录后实际启动进入游戏仍待验收（当前无账号时如实返回错误）。
-- Logs 日志与崩溃报告 / About：`services/logs.rs` 写入并轮转启动器运行日志（`%APPDATA%\com.spyglass.launcher\logs\launcher.log`，2 MiB 轮转保留一份备份），并记录下载校验完成/失败、安装阶段/失败、游戏进程启动/退出/失败与启动拒绝；`logs_list / logs_read / logs_reveal` 只发现受管数据目录下的启动器、实例安装、游戏输出与崩溃报告，拒绝符号链接/越界路径，读取仅返回尾部最多 128 KiB 并标记截断，定位操作仅接受已发现日志 `id` 或打开启动器日志目录。Logs 页面支持分类筛选、自动/手动刷新、真实内容查看与截断提示；About 页面展示编译进二进制的真实后端元数据、项目 GitHub 链接（点击经 `open_project_link` 固定白名单由系统默认浏览器打开）、MIT 与字体许可证及商标声明。最新 release 真实桌面窗口已验证日志读取、资源管理器定位与 About 元数据，详见 [COMPLETED-FEATURES.md](COMPLETED-FEATURES.md)。Windows 安装包构建已尝试，受 WiX 工具下载网络超时阻塞，MSI/NSIS 产物待网络可用后重试。
+- Logs 日志与崩溃报告 / About：`services/logs.rs` 写入并轮转启动器运行日志（`%APPDATA%\com.spyglass.launcher\logs\launcher.log`，2 MiB 轮转保留一份备份），并记录下载校验完成/失败、安装阶段/失败、游戏进程启动/退出/失败与启动拒绝；`logs_list / logs_read / logs_reveal` 只发现受管数据目录下的启动器、实例安装、游戏输出与崩溃报告，拒绝符号链接/越界路径，读取仅返回尾部最多 128 KiB 并标记截断，定位操作仅接受已发现日志 `id` 或打开启动器日志目录。Logs 页面支持分类筛选、自动/手动刷新、真实内容查看与截断提示；About 页面展示编译进二进制的真实后端元数据、项目 GitHub 链接（点击经 `open_project_link` 固定白名单由系统默认浏览器打开）、MIT 与字体许可证及商标声明。最新 release 真实桌面窗口已验证日志读取、资源管理器定位与 About 元数据，详见 [COMPLETED-FEATURES.md](COMPLETED-FEATURES.md)。Windows MSI 与 NSIS 安装包已成功构建（未签名），`v0.1.0` 预发布与 tag 发布工作流已就绪；代码签名、自动更新与远程崩溃上传待完成。
 
-**Phase 2 剩余 / Phase 3–4 待办**：真实 Microsoft 交互式登录验收（等待 Mojang AppID 审批）；Client Mod Hit Indicator、Direction HUD 等视觉模块；自动更新、Windows 安装包与 GitHub Releases。**Client Mod Theme System 已实现**（Minimal/Violet/Rose/Custom 预设、全局颜色、组件开关、透明度/圆角/动画速度、渲染 token 接入与配置持久化；JUnit 已通过，待真实游戏内目视回归）。
+**2026-12-18 追加完成项**：
+- 品牌：几何 S Logo 已清理透明圆角并接入 `BrandMark`、启动器 favicon、Tauri/MSI/NSIS 全套图标与 README/docs 品牌资源（`launcher/src/assets/brand/spyglass-logo.{png,svg}`、`docs/brand/`）。
+- Launcher：Logs 增加文件名/实例/路径搜索、当前日志关键词与 ERROR/WARN/INFO 级别过滤、1 秒实时跟随、选中/全部日志 ZIP 导出、异常退出自动本地崩溃归档；Settings 的 `gameDirectory` 真实用于启动 `--gameDir`，`cacheDirectory` 真实用于新安装的资产索引/对象与 Forge 缓存；Forge 安装库全部 clientreq + Forge/launchwrapper/asm 二次 SHA-1 校验；已构建未签名 MSI 与 NSIS 安装包并发布 `v0.1.0` 预发布（含 SHA-256SUMS 与 tag 发布工作流）。
+- Client Mod：新增 Hit Indicator、Direction HUD、Armor Status、Zoom、Item Physics、First Person Animations、Motion Blur、Scoreboard HUD、Block Overlay、Freelook 共 10 个独立模块，内置模块总数 15；HUD 编辑器新增 Crosshair 专用 style/outline/gap/length/thickness/dot 控件与 Target HUD 独立开关；JUnit 211 项通过，Forge 1.8.9 开发客户端真实启动并加载 15 个模块、配置加载成功、正常关闭。
+
+**剩余待办（外部/真机验收）**：真实 Microsoft 交互式登录与进入游戏验收（等待 Mojang AppID 审批）；新增 10 个视觉模块、通知/HUD 编辑器/主题的真实游戏内目视与鼠标交互回归；代码签名、自动更新与远程崩溃报告上传服务（当前仅本地自动归档）。
 
 ## 后续阶段（统一规划）
 
@@ -31,9 +36,9 @@
 | --- | --- | --- | --- |
 | Phase 1 | Foundation | 已完成 | Monorepo、Forge 1.8.9 Mod 基础设施、Tauri 2 + React 启动器基础、真实 IPC、锁文件、CI 定义 |
 | Phase 2 | Core Experience & Launcher Integration | 进行中 | Client Mod：Target HUD、Notifications、HUD 属性面板；Launcher：Microsoft OAuth、安全凭据存储、Accounts 真实接入。后续：Theme System、更多视觉模块 |
-| Phase 3 | Customization & Environment | Launcher 切片已完成，Client Mod 部分待做 | Launcher：**Java 8 检测、Settings 持久化、Versions 目录/实例管理、Minecraft 1.8.9 + Forge 11.15.1.2318 真实安装已完成并做真实桌面验证**。Client Mod：Theme System 已实现待目视回归；Hit Indicator、Direction HUD/Armor 状态增强待实现 |
-| Phase 4 | Integration | 进行中（Launcher 核心已实现） | Client Mod：更多视觉模块与性能优化；Launcher：**Downloads 页面、下载队列/SHA 校验、真实游戏安装、JVM 启动与进程监控、Logs 日志/崩溃报告与 About 页面已实现**；真实游戏启动待账号登录验收；自动更新与安装包待做 |
-| Phase 5 | Release & Polish | 计划中 | 兼容性与回归测试、配置迁移、自动更新、Windows 安装包、GitHub Releases |
+| Phase 3 | Customization & Environment | Launcher 切片已完成，Client Mod 部分待做 | Launcher：**Java 8 检测、Settings 持久化、Versions 目录/实例管理、Minecraft 1.8.9 + Forge 11.15.1.2318 真实安装已完成并做真实桌面验证**。Client Mod：Theme System 与 Hit Indicator、Direction HUD、Armor Status 等 10 个新视觉模块已实现，待真机目视回归 |
+| Phase 4 | Integration | 接近完成（待真机/登录验收） | Client Mod：**10 个新增视觉模块已实现并通过 JUnit/启动冒烟**，更多真机目视回归与性能优化待做；Launcher：**下载/安装/JVM 启动/Logs 进阶/自定义目录/Forge 库校验已实现**；真实游戏启动待账号登录验收 |
+| Phase 5 | Release & Polish | 进行中 | 已完成：Windows MSI/NSIS 安装包构建、`v0.1.0` GitHub 预发布与 tag 发布工作流；待做：代码签名、自动更新、配置迁移与更多兼容性回归 |
 
 ## 与原 Launcher 阶段编号的映射
 
