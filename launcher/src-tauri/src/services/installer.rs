@@ -11,7 +11,7 @@
 use crate::models::install::{InstallJobSnapshot, InstallState};
 use crate::models::versions::GameInstance;
 use crate::services::download::verifier::{compute_bytes_hash, compute_file_hash, verify_file, HashAlgorithm};
-use crate::services::download::{DownloadManager, DownloadRequest, DownloadState};
+use crate::services::download::{DownloadManager, DownloadRequest, DownloadSnapshot, DownloadState};
 use crate::services::settings_service::SettingsService;
 use crate::services::versions_service::{parse_forge_maven, VersionsService, VERSION_MANIFEST_URL};
 use crate::utils::time::unix_time_ms;
@@ -42,6 +42,35 @@ struct PlannedFile {
     url: String,
     relative_path: String,
     sha1: String,
+    cache: bool,
+}
+
+struct CacheStore {
+    root: PathBuf,
+    downloads: DownloadManager,
+    relative_prefix: Option<String>,
+}
+
+impl CacheStore {
+    fn relative_path(&self, path: &str) -> String {
+        match &self.relative_prefix {
+            Some(prefix) => format!("{}/{}", prefix, path),
+            None => path.to_string(),
+        }
+    }
+
+    fn disk_path(&self, relative_path: &str) -> PathBuf {
+        self.root.join(path_from_slash(relative_path))
+    }
+
+    fn enqueue(&self, mut request: DownloadRequest) -> Result<DownloadSnapshot, String> {
+        request.relative_path = self.relative_path(&request.relative_path);
+        self.downloads.enqueue(request)
+    }
+
+    fn wait_for(&self, id: &str, timeout: Duration) -> Result<DownloadSnapshot, String> {
+        self.downloads.wait_for(id, timeout)
+    }
 }
 
 #[derive(Clone)]
@@ -267,6 +296,28 @@ fn install_inner(
     let instance_dir = validated_instance_dir(inner, instance)?;
     fs::create_dir_all(&instance_dir).map_err(|_| "无法创建实例目录".to_string())?;
     let prefix = format!("instances/{}", id);
+    let view = inner.settings.load_view();
+    let cache_root = view
+        .settings
+        .cache_directory
+        .as_deref()
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(&view.default_cache_directory));
+    fs::create_dir_all(&cache_root).map_err(|_| "无法创建资源缓存目录".to_string())?;
+    let cache_root = fs::canonicalize(&cache_root).map_err(|_| "无法解析资源缓存目录".to_string())?;
+    let cache_relative = cache_root
+        .strip_prefix(&inner.data_root)
+        .ok()
+        .and_then(|relative| relative.to_str())
+        .map(|relative| relative.replace('\\', "/"))
+        .filter(|relative| !relative.is_empty());
+    let cache_downloads = if cache_relative.is_some() {
+        inner.downloads.clone()
+    } else {
+        DownloadManager::new(&cache_root)?
+    };
+    let cache = CacheStore { root: cache_root.clone(), downloads: cache_downloads, relative_prefix: cache_relative };
+    append_log(log_path, &format!("[cache] using resource cache {}", plain_path(&cache_root)));
 
     // 1. Resolve official Minecraft 1.8.9 version JSON.
     let manifest_text = http_get_text(VERSION_MANIFEST_URL)?;
@@ -307,7 +358,7 @@ fn install_inner(
         return Err("官方资产索引 SHA-1 校验失败".to_string());
     }
     let asset_index_json: Value = serde_json::from_str(&asset_index_text).map_err(|_| "资产索引不是有效 JSON".to_string())?;
-    let indexes_dir = instance_dir.join("assets").join("indexes");
+    let indexes_dir = cache_root.join("indexes");
     fs::create_dir_all(&indexes_dir).map_err(|_| "无法创建资产索引目录".to_string())?;
     fs::write(indexes_dir.join(format!("{}.json", asset_index_id)), asset_index_text.as_bytes())
         .map_err(|_| "无法保存资产索引".to_string())?;
@@ -315,7 +366,7 @@ fn install_inner(
     // 3. Build the verified download plan.
     let mut planned: Vec<PlannedFile> = Vec::new();
     let mut seen_paths: HashMap<String, String> = HashMap::new();
-    let mut add_file = |label: String, url: String, relative: String, sha1: String| -> Result<(), String> {
+    let mut add_file = |label: String, url: String, relative: String, sha1: String, cache: bool| -> Result<(), String> {
         if !HashAlgorithm::Sha1.is_valid_hex(&sha1.to_ascii_lowercase()) {
             return Err(format!("官方元数据缺少有效 SHA-1: {}", label));
         }
@@ -329,17 +380,17 @@ fn install_inner(
             return Ok(());
         }
         seen_paths.insert(relative.clone(), sha1.to_ascii_lowercase());
-        planned.push(PlannedFile { label, url, relative_path: relative, sha1: sha1.to_ascii_lowercase() });
+        planned.push(PlannedFile { label, url, relative_path: relative, sha1: sha1.to_ascii_lowercase(), cache });
         Ok(())
     };
 
     let client_url = version_json.pointer("/downloads/client/url").and_then(Value::as_str).ok_or_else(|| "缺少 Minecraft 客户端下载 URL".to_string())?;
     let client_sha1 = version_json.pointer("/downloads/client/sha1").and_then(Value::as_str).ok_or_else(|| "缺少 Minecraft 客户端 SHA-1".to_string())?;
-    add_file("Minecraft 1.8.9 客户端".to_string(), client_url.to_string(), "versions/1.8.9/1.8.9.jar".to_string(), client_sha1.to_string())?;
+    add_file("Minecraft 1.8.9 客户端".to_string(), client_url.to_string(), "versions/1.8.9/1.8.9.jar".to_string(), client_sha1.to_string(), false)?;
 
     let (library_files, native_jars) = plan_libraries(&version_json)?;
     for file in library_files {
-        add_file(file.label, file.url, file.relative_path, file.sha1)?;
+        add_file(file.label, file.url, file.relative_path, file.sha1, false)?;
     }
 
     let objects = asset_index_json.get("objects").and_then(Value::as_object).ok_or_else(|| "资产索引缺少 objects".to_string())?;
@@ -361,6 +412,7 @@ fn install_inner(
                 format!("{}{}/{}", ASSETS_BASE, prefix2, hash),
                 format!("assets/objects/{}/{}", prefix2, hash),
                 hash,
+                true,
             )?;
         }
     }
@@ -378,18 +430,19 @@ fn install_inner(
     let mut index = 0usize;
     while index < total {
         let end = (index + INSTALL_BATCH_SIZE).min(total);
-        let mut batch_ids: Vec<(String, String)> = Vec::new();
+        let mut batch_ids: Vec<(String, String, bool)> = Vec::new();
         let mut first_error: Option<String> = None;
         for file in &planned[index..end] {
             let request = DownloadRequest {
                 label: file.label.clone(),
                 url: file.url.clone(),
-                relative_path: format!("{}/{}", prefix, file.relative_path),
+                relative_path: if file.cache { file.relative_path.clone() } else { format!("{}/{}", prefix, file.relative_path) },
                 expected_sha256: None,
                 expected_sha1: Some(file.sha1.clone()),
             };
-            match inner.downloads.enqueue(request) {
-                Ok(snapshot) => batch_ids.push((snapshot.id, file.label.clone())),
+            let enqueued = if file.cache { cache.enqueue(request) } else { inner.downloads.enqueue(request) };
+            match enqueued {
+                Ok(snapshot) => batch_ids.push((snapshot.id, file.label.clone(), file.cache)),
                 Err(error) => {
                     if first_error.is_none() {
                         first_error = Some(format!("无法加入下载队列 [{}]: {}", file.label, error));
@@ -398,8 +451,12 @@ fn install_inner(
                 }
             }
         }
-        for (task_id, label) in batch_ids {
-            let result = inner.downloads.wait_for(&task_id, Duration::from_secs(TASK_TIMEOUT_SECONDS));
+        for (task_id, label, from_cache) in batch_ids {
+            let result = if from_cache {
+                cache.wait_for(&task_id, Duration::from_secs(TASK_TIMEOUT_SECONDS))
+            } else {
+                inner.downloads.wait_for(&task_id, Duration::from_secs(TASK_TIMEOUT_SECONDS))
+            };
             match result {
                 Ok(snapshot) if snapshot.state == DownloadState::Completed => {
                     completed += 1;
@@ -445,10 +502,10 @@ fn install_inner(
 
     // 6. Run official Forge installer through the headless Java 8 bridge.
     set_stage(inner, id, "install_forge", format!("运行官方 Forge {} 安装器…", instance.loader_version), 72);
-    let forge_version_id = install_forge(inner, instance, &instance_dir, &java_path, log_path, &prefix)?;
+    let forge_version_id = install_forge(inner, instance, &instance_dir, &java_path, log_path, &prefix, &cache)?;
     set_stage(inner, id, "verifying", "校验已安装的 Minecraft 与 Forge 文件…", 96);
-    verify_installation(&instance_dir, &version_json, &planned)?;
-    append_log(log_path, "[verify] base and Forge files verified");
+    verify_installation(&instance_dir, &cache.root, &version_json, &planned)?;
+    append_log(log_path, "[verify] base Minecraft files, resource cache and Forge libraries verified");
     Ok((forge_version_id, completed))
 }
 
@@ -488,6 +545,7 @@ fn plan_libraries(version_json: &Value) -> Result<(Vec<PlannedFile>, Vec<NativeJ
                         url: url.to_string(),
                         relative_path: format!("libraries/{}", path),
                         sha1: sha1.to_string(),
+                        cache: false,
                     });
                 }
             }
@@ -506,6 +564,7 @@ fn plan_libraries(version_json: &Value) -> Result<(Vec<PlannedFile>, Vec<NativeJ
                             url: url.to_string(),
                             relative_path: format!("libraries/{}", path),
                             sha1: sha1.to_string(),
+                            cache: false,
                         });
                         let exclude = library.pointer("/extract/exclude").and_then(Value::as_array)
                             .map(|items| items.iter().filter_map(Value::as_str).map(str::to_string).collect())
@@ -619,6 +678,7 @@ fn install_forge(
     java_path: &str,
     log_path: &Path,
     prefix: &str,
+    cache: &CacheStore,
 ) -> Result<String, String> {
     let metadata = http_get_text(FORGE_METADATA_URL)?;
     let versions = parse_forge_maven(&metadata, "1.8.9");
@@ -629,19 +689,19 @@ fn install_forge(
     let full = matched.full_version.clone();
     let installer_url = format!("https://maven.minecraftforge.net/net/minecraftforge/forge/{}/forge-{}-installer.jar", full, full);
     let installer_sha1 = fetch_sha1(&format!("{}.sha1", installer_url))?;
-    let installer_relative = format!(".cache/forge/{}/forge-{}-installer.jar", full, full);
-    let snapshot = inner.downloads.enqueue(DownloadRequest {
+    let installer_relative = format!("forge/{}/forge-{}-installer.jar", full, full);
+    let snapshot = cache.enqueue(DownloadRequest {
         label: format!("Forge {} 官方安装器", full),
         url: installer_url,
         relative_path: installer_relative.clone(),
         expected_sha256: None,
         expected_sha1: Some(installer_sha1),
     })?;
-    let completed = inner.downloads.wait_for(&snapshot.id, Duration::from_secs(TASK_TIMEOUT_SECONDS))?;
+    let completed = cache.wait_for(&snapshot.id, Duration::from_secs(TASK_TIMEOUT_SECONDS))?;
     if completed.state != DownloadState::Completed {
         return Err(format!("Forge 安装器下载失败: {}", completed.error.unwrap_or_else(|| "未知错误".to_string())));
     }
-    let installer_jar = inner.data_root.join(path_from_slash(&installer_relative));
+    let installer_jar = cache.disk_path(&installer_relative);
     append_log(log_path, "[forge] official installer downloaded and SHA-1 verified");
 
     let profiles = instance_dir.join("launcher_profiles.json");
@@ -654,7 +714,7 @@ fn install_forge(
         fs::write(&profiles, serde_json::to_vec_pretty(&minimal).unwrap_or_default())
             .map_err(|_| "无法创建 Forge 安装器需要的 launcher_profiles.json".to_string())?;
     }
-    let bridge_dir = inner.data_root.join("installer-bridge");
+    let bridge_dir = cache.root.join("installer-bridge");
     fs::create_dir_all(&bridge_dir).map_err(|_| "无法创建 Forge 桥接目录".to_string())?;
     fs::write(bridge_dir.join("ForgeHeadless.class"), BRIDGE_CLASS).map_err(|_| "无法写入 Forge 桥接类".to_string())?;
 
@@ -746,19 +806,77 @@ fn install_forge(
     let generated_text = fs::read_to_string(versions_dir.join(&forge_version_id).join(format!("{}.json", forge_version_id)))
         .map_err(|_| "无法读取 Forge 生成的版本 JSON".to_string())?;
     let generated: Value = serde_json::from_str(&generated_text).map_err(|_| "Forge 版本 JSON 无效".to_string())?;
-    if let Some(libraries) = generated.get("libraries").and_then(Value::as_array) {
-        for library in libraries {
-            if library.get("clientreq").and_then(Value::as_bool) != Some(true) {
-                continue;
-            }
-            let name = library.get("name").and_then(Value::as_str).ok_or_else(|| "Forge 版本 JSON 库条目缺少名称".to_string())?;
-            let maven_path = maven_path_from_name(name)?;
-            if !instance_dir.join("libraries").join(path_from_slash(&maven_path)).is_file() {
-                return Err(format!("Forge 安装器未提供所需客户端库: {}", name));
-            }
+    let verified_forge = verify_forge_libraries(instance_dir, &generated, log_path)?;
+    append_log(log_path, &format!("[verify] {} Forge libraries passed SHA-1 verification", verified_forge));
+    Ok(forge_version_id)
+}
+
+fn forge_library_required(library: &Value, name: &str) -> bool {
+    match library.get("clientreq").and_then(Value::as_bool) {
+        Some(false) => false,
+        Some(true) => true,
+        None => {
+            name.starts_with("net.minecraftforge:forge:")
+                || name == "net.minecraft:launchwrapper:1.12"
+                || name == "org.ow2.asm:asm-all:5.0.3"
         }
     }
-    Ok(forge_version_id)
+}
+
+fn forge_library_checksum(library: &Value) -> Option<String> {
+    library
+        .get("checksums")
+        .and_then(Value::as_array)
+        .and_then(|list| {
+            list.iter()
+                .filter_map(Value::as_str)
+                .map(|value| value.trim().to_ascii_lowercase())
+                .find(|value| value.len() == 40 && HashAlgorithm::Sha1.is_valid_hex(value))
+        })
+}
+
+fn verify_forge_libraries(instance_dir: &Path, generated: &Value, log_path: &Path) -> Result<usize, String> {
+    let libraries = generated
+        .get("libraries")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "Forge 版本 JSON 缺少 libraries".to_string())?;
+    let mut verified = 0usize;
+    for library in libraries {
+        let Some(name) = library.get("name").and_then(Value::as_str) else {
+            return Err("Forge 版本 JSON 库条目缺少名称".to_string());
+        };
+        if !forge_library_required(library, name) {
+            continue;
+        }
+        let maven_path = maven_path_from_name(name)?;
+        let destination = instance_dir.join("libraries").join(path_from_slash(&maven_path));
+        if !destination.is_file() {
+            return Err(format!("Forge 安装器未提供所需客户端库: {}", name));
+        }
+        let expected = match forge_library_checksum(library) {
+            Some(checksum) => checksum,
+            None => {
+                let base = library
+                    .get("url")
+                    .and_then(Value::as_str)
+                    .unwrap_or(LIBRARIES_BASE);
+                if base != "https://maven.minecraftforge.net/" && base != LIBRARIES_BASE {
+                    return Err(format!("Forge 库来源不在官方白名单: {}", name));
+                }
+                match fetch_sha1(&format!("{}{}.sha1", base, maven_path)) {
+                    Ok(value) => value,
+                    Err(_) => fetch_sha1(&format!("{}{}.sha1", LIBRARIES_BASE, maven_path))
+                        .map_err(|_| format!("无法获取 Forge 库官方 SHA-1: {}", name))?,
+                }
+            }
+        };
+        if let Err(error) = verify_file(&destination, HashAlgorithm::Sha1, &expected) {
+            append_log(log_path, &format!("[verify] Forge library failed: {} ({})", name, error));
+            return Err(format!("Forge 库 SHA-1 校验失败: {}", name));
+        }
+        verified += 1;
+    }
+    Ok(verified)
 }
 
 pub(crate) fn maven_path_from_name(name: &str) -> Result<String, String> {
@@ -794,7 +912,7 @@ fn extract_natives(jar_path: &Path, destination: &Path, exclude: &[String]) -> R
     Ok(())
 }
 
-fn verify_installation(instance_dir: &Path, base_version: &Value, planned: &[PlannedFile]) -> Result<(), String> {
+fn verify_installation(instance_dir: &Path, cache_root: &Path, base_version: &Value, planned: &[PlannedFile]) -> Result<(), String> {
     // Base client and libraries were verified before atomic commit; verify their presence and re-check client hash.
     if !instance_dir.join("versions").join("1.8.9").join("1.8.9.jar").is_file() {
         return Err("Minecraft 客户端 JAR 缺失".to_string());
@@ -812,15 +930,16 @@ fn verify_installation(instance_dir: &Path, base_version: &Value, planned: &[Pla
     }
     let mut missing = Vec::new();
     for file in planned {
-        let path = instance_dir.join(path_from_slash(&file.relative_path));
+        let path = if file.cache {
+            cache_root.join(path_from_slash(&file.relative_path))
+        } else {
+            instance_dir.join(path_from_slash(&file.relative_path))
+        };
         if !path.is_file() {
             missing.push(file.relative_path.clone());
-        } else if file.relative_path.starts_with("libraries/") {
-            if let Ok(metadata) = fs::metadata(&path) {
-                let _ = metadata.len();
-            }
+        } else if file.cache || file.relative_path.starts_with("libraries/") {
             if compute_file_hash(&path, HashAlgorithm::Sha1)? != file.sha1 {
-                return Err(format!("已安装库文件校验失败: {}", file.relative_path));
+                return Err(format!("已安装文件校验失败: {}", file.relative_path));
             }
         }
     }
@@ -838,6 +957,28 @@ mod tests {
     fn temp_root(name: &str) -> PathBuf {
         std::env::temp_dir().join(format!("spyglass-installer-{}-{}-{}", name, std::process::id(),
             SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()))
+    }
+
+    #[test]
+    fn verifies_forge_library_sha1_and_rejects_tampering() {
+        let root = temp_root("forge-verify");
+        let instance = root.join("instance");
+        let lib = instance.join("libraries").join("a").join("b").join("1").join("b-1.jar");
+        fs::create_dir_all(lib.parent().unwrap()).unwrap();
+        fs::write(&lib, b"official-library-bytes").unwrap();
+        let sha1 = compute_bytes_hash(b"official-library-bytes", HashAlgorithm::Sha1);
+        let generated = serde_json::json!({
+            "libraries": [
+                {"name": "a:b:1", "clientreq": true, "checksums": [sha1, "0123456789abcdef0123456789abcdef"]},
+                {"name": "skip:server:1", "clientreq": false, "checksums": ["ffffffffffffffffffffffffffffffffffffffff"]}
+            ]
+        });
+        let log = root.join("install.log");
+        assert_eq!(verify_forge_libraries(&instance, &generated, &log).unwrap(), 1);
+        fs::write(&lib, b"tampered-library-bytes").unwrap();
+        let error = verify_forge_libraries(&instance, &generated, &log).unwrap_err();
+        assert!(error.contains("Forge 库 SHA-1 校验失败"));
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

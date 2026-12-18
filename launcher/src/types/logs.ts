@@ -16,3 +16,10 @@ export interface LogReadResult {
   content: string;
   truncated: boolean;
 }
+
+export interface LogExportResult {
+  fileName: string;
+  relativePath: string;
+  sizeBytes: number;
+  includedFiles: number;
+}

@@ -2,7 +2,7 @@
 //! installer, game and crash logs. All file access stays inside the managed
 //! data root and never reads arbitrary frontend-supplied paths.
 
-use crate::models::logs::{LogFileEntry, LogReadResult};
+use crate::models::logs::{LogExportResult, LogFileEntry, LogReadResult};
 use crate::services::versions_service::VersionsService;
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -14,6 +14,8 @@ const MAX_LOG_FILE_BYTES: u64 = 2 * 1024 * 1024;
 const MAX_TAIL_BYTES: u64 = 128 * 1024;
 const MAX_MESSAGE_CHARS: usize = 2048;
 const MAX_LISTED_FILES: usize = 60;
+const MAX_EXPORT_FILE_BYTES: u64 = 64 * 1024 * 1024;
+const MAX_EXPORT_TOTAL_BYTES: u64 = 256 * 1024 * 1024;
 
 pub struct LauncherLog {
     logs_dir: PathBuf,
@@ -134,6 +136,102 @@ impl LogsService {
             _ => self.launcher_log.logs_dir().to_path_buf(),
         };
         open_in_file_manager(&target)
+    }
+
+    /// Stores verified, discovered logs in a compressed archive under the
+    /// launcher-managed `logs/exports` directory. No frontend paths are used.
+    pub fn export(&self, entry_id: Option<&str>) -> Result<LogExportResult, String> {
+        let all = self.discover();
+        let selected: Vec<LocatedLog> = match entry_id.map(str::trim).filter(|id| !id.is_empty()) {
+            Some(id) => vec![
+                all.into_iter()
+                    .find(|located| located.entry.id == id)
+                    .ok_or_else(|| "找不到要导出的日志文件".to_string())?,
+            ],
+            None => all,
+        };
+        let scope = if entry_id.map(str::trim).filter(|id| !id.is_empty()).is_some() { "log" } else { "logs" };
+        self.export_located(selected, scope)
+    }
+
+    /// Automatically archives the newest game output and crash reports for a
+    /// managed instance after an abnormal exit. Returns `None` when no managed
+    /// logs exist or the instance id is invalid.
+    pub fn auto_export_crash_bundle(&self, instance_id: &str) -> Option<LogExportResult> {
+        if instance_id.is_empty()
+            || instance_id.len() > 64
+            || !instance_id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+        {
+            return None;
+        }
+        let mut selected: Vec<LocatedLog> = self
+            .discover()
+            .into_iter()
+            .filter(|located| {
+                located.entry.instance_id.as_deref() == Some(instance_id)
+                    && (located.entry.category == "crash" || located.entry.category == "game")
+            })
+            .collect();
+        selected.truncate(8);
+        if selected.is_empty() {
+            return None;
+        }
+        self.export_located(selected, &format!("crash-{}", instance_id)).ok()
+    }
+
+    fn export_located(&self, selected: Vec<LocatedLog>, scope: &str) -> Result<LogExportResult, String> {
+        if selected.is_empty() {
+            return Err("当前没有可导出的日志文件".to_string());
+        }
+        let mut total_bytes = 0u64;
+        for located in &selected {
+            let size = fs::metadata(&located.path).map_err(|_| "无法读取日志文件信息".to_string())?.len();
+            if size > MAX_EXPORT_FILE_BYTES {
+                return Err("所选日志文件过大，无法导出".to_string());
+            }
+            total_bytes = total_bytes.saturating_add(size);
+            if total_bytes > MAX_EXPORT_TOTAL_BYTES {
+                return Err("日志导出总大小超过上限".to_string());
+            }
+        }
+        let logs_dir = self.launcher_log.logs_dir();
+        let export_dir = logs_dir.join("exports");
+        if let Ok(metadata) = fs::symlink_metadata(&export_dir) {
+            if metadata.file_type().is_symlink() || !metadata.is_dir() {
+                return Err("日志导出目录不安全".to_string());
+            }
+        } else {
+            fs::create_dir_all(&export_dir).map_err(|_| "无法创建日志导出目录".to_string())?;
+        }
+        let canonical_export = fs::canonicalize(&export_dir).map_err(|_| "无法解析日志导出目录".to_string())?;
+        if !canonical_export.starts_with(&self.data_root) {
+            return Err("日志导出目录超出受管目录".to_string());
+        }
+        let stamp = now_millis();
+        let mut file_name = format!("spyglass-{}-{}.zip", scope, stamp);
+        let mut suffix = 1u32;
+        while canonical_export.join(&file_name).exists() {
+            file_name = format!("spyglass-{}-{}-{}.zip", scope, stamp, suffix);
+            suffix += 1;
+        }
+        let final_path = canonical_export.join(&file_name);
+        let temp_path = canonical_export.join(format!("{}.part", file_name));
+        let result = write_log_archive(&temp_path, &selected);
+        if let Err(error) = result {
+            let _ = fs::remove_file(&temp_path);
+            return Err(error);
+        }
+        fs::rename(&temp_path, &final_path).map_err(|_| {
+            let _ = fs::remove_file(&temp_path);
+            "无法保存日志导出文件".to_string()
+        })?;
+        let size_bytes = fs::metadata(&final_path).map(|metadata| metadata.len()).unwrap_or(0);
+        Ok(LogExportResult {
+            file_name,
+            relative_path: format!("logs/exports/{}", final_path.file_name().unwrap_or_default().to_string_lossy()),
+            size_bytes,
+            included_files: selected.len() as u32,
+        })
     }
 
     fn discover(&self) -> Vec<LocatedLog> {
@@ -285,6 +383,49 @@ fn now_millis() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|duration| duration.as_millis() as u64).unwrap_or(0)
 }
 
+fn write_log_archive(path: &Path, logs: &[LocatedLog]) -> Result<(), String> {
+    let file = File::create(path).map_err(|_| "无法创建日志压缩包".to_string())?;
+    let mut archive = zip::ZipWriter::new(file);
+    let options = zip::write::FileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    let mut used_names: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for located in logs {
+        let file_name = Path::new(&located.entry.relative_path)
+            .file_name()
+            .map(|name| name.to_string_lossy().to_string())
+            .filter(|name| !name.is_empty() && !name.contains("..") && !name.contains(['/', '\\', ':']))
+            .ok_or_else(|| "日志文件名无效".to_string())?;
+        let owner = located
+            .entry
+            .instance_id
+            .clone()
+            .unwrap_or_else(|| "launcher".to_string())
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+            .collect::<String>();
+        let category: String = located
+            .entry
+            .category
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric())
+            .collect();
+        let mut entry_name = format!("{}/{}/{}", category, owner, file_name);
+        let mut suffix = 1u32;
+        while !used_names.insert(entry_name.clone()) {
+            entry_name = format!("{}/{}/{}-{}", category, owner, file_name, suffix);
+            suffix += 1;
+        }
+        archive
+            .start_file(entry_name, options)
+            .map_err(|_| "无法写入日志压缩包".to_string())?;
+        let mut source = File::open(&located.path).map_err(|_| "无法读取日志文件".to_string())?;
+        std::io::copy(&mut source, &mut archive).map_err(|_| "无法压缩日志文件".to_string())?;
+    }
+    let mut file = archive.finish().map_err(|_| "无法完成日志压缩包".to_string())?;
+    file.flush().map_err(|_| "无法写入日志压缩包".to_string())?;
+    file.sync_all().map_err(|_| "无法刷新日志压缩包".to_string())?;
+    Ok(())
+}
+
 fn open_in_file_manager(path: &Path) -> Result<(), String> {
     #[cfg(target_os = "windows")]
     {
@@ -405,6 +546,50 @@ mod tests {
         let rotated = fs::read_to_string(&active).unwrap();
         assert!(rotated.contains("[INFO] [rotate] fresh line after rotation"));
         assert!(!rotated.contains("aaaa"));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn exports_selected_or_all_logs_to_a_managed_zip() {
+        let (root, _log, service, instance) = setup("export");
+        fs::create_dir_all(instance.join("logs")).unwrap();
+        fs::create_dir_all(instance.join("crash-reports")).unwrap();
+        fs::write(instance.join("logs").join("install.log"), b"[install] done").unwrap();
+        fs::write(instance.join("crash-reports").join("crash-2026-12-18.txt"), b"boom").unwrap();
+
+        assert!(service.export(Some("../../outside")).is_err());
+        let single = service.export(Some("instance:test-instance:install:install.log"));
+        let single = if single.is_err() {
+            let install = service.list().into_iter().find(|entry| entry.category == "install").unwrap();
+            service.export(Some(&install.id)).unwrap()
+        } else {
+            single.unwrap()
+        };
+        assert_eq!(single.included_files, 1);
+        assert!(single.file_name.starts_with("spyglass-log-") && single.file_name.ends_with(".zip"));
+        let single_path = root.join("logs").join("exports").join(&single.file_name);
+        let mut archive = zip::ZipArchive::new(File::open(&single_path).unwrap()).unwrap();
+        assert_eq!(archive.len(), 1);
+        let mut text = String::new();
+        archive.by_index(0).unwrap().read_to_string(&mut text).unwrap();
+        assert_eq!(text, "[install] done");
+
+        let all = service.export(None).unwrap();
+        assert_eq!(all.included_files, service.list().len() as u32);
+        let all_path = root.join("logs").join("exports").join(&all.file_name);
+        let archive = zip::ZipArchive::new(File::open(&all_path).unwrap()).unwrap();
+        assert_eq!(archive.len(), service.list().len());
+
+        let crash_path = instance.join("crash-reports").join("crash-2026-12-18.txt");
+        let game_path = instance.join("logs").join("game-123.log");
+        fs::write(&game_path, b"game output").unwrap();
+        fs::write(&crash_path, b"automatic crash").unwrap();
+        let instance_id = service.list().into_iter().find_map(|entry| entry.instance_id).unwrap();
+        let automatic = service.auto_export_crash_bundle(&instance_id).unwrap();
+        assert_eq!(automatic.included_files, 2);
+        assert!(automatic.file_name.starts_with("spyglass-crash-"));
+        assert!(service.auto_export_crash_bundle("missing").is_none());
+        assert!(service.auto_export_crash_bundle("../bad").is_none());
         let _ = fs::remove_dir_all(&root);
     }
 }

@@ -37,7 +37,7 @@
 - **Minecraft 1.8.9 兼容性约束**：仅主版本 8 标记为兼容；手动选择或保存 Java 17 等不兼容版本会被后端拒绝。
 - **设置持久化安全**：`settings.json` 位于启动器自身配置目录；原子临时文件 + `fsync` + 重命名；损坏或未知版本读取时使用默认值、返回真实警告且不自动覆盖原文件，用户显式保存时先将无法识别文件重命名为 `settings.json.unrecognized-*` 备份。
 - **JVM 参数安全校验**：后端拒绝 `-javaagent`、`-agentlib`、`-agentpath`、`-Xrun`、`-XX:OnError`、`-XX:OnOutOfMemoryError`、`-XX:CompileCommand`、`-Djava.security.manager`、`-jar`、`@argfile`、控制字符与过长参数；参数作为结构化列表保存，不拼接为 Shell。
-- **目录校验**：游戏/缓存目录必须是绝对路径，拒绝 `..`、控制字符、符号链接与非目录路径；留空回退到启动器数据目录。当前仅保存设置，尚未用于下载或启动游戏。
+- **目录校验与实际使用**：游戏/缓存目录必须是绝对路径，拒绝 `..`、控制字符、符号链接与非目录路径；留空使用默认目录。启动游戏前重新检查并规范化 `gameDirectory`（不存在则创建）作为 `--gameDir`/工作目录；新安装将资产索引、722 个资产对象与 Forge 安装器缓存写入 `cacheDirectory`（自定义目录位于数据根目录外时使用独立受控 DownloadManager），安装后逐文件校验；已存在的旧实例若共享缓存无索引则继续使用实例内资产。启动时会检查缓存目录不是符号链接。
 
 ### 1.4 Launcher Versions 与实例目录（已实现）
 
@@ -52,7 +52,7 @@
 - **路径约束**：目标必须是受管下载根目录内的相对路径，拒绝绝对路径、盘符、`..`、保留 Windows 设备名、非法字符、组件尾随点/空格与既有符号链接；执行前复检。
 - **断点续传安全**：仅当服务器返回 `206` 且 `Content-Range` 起始偏移严格匹配本地临时文件长度时才追加；不匹配或 `416` 时重置临时文件后重试，服务器忽略 Range 返回 `200` 时从头覆写临时文件。
 - **重试与资源控制**：默认最多 2 次重试，针对网络错误、408/429/5xx 退避重试；4xx 与哈希失败不重试；并发上限 2（可配置 1–4），队列上限 64；仅允许官方主机；失败与完成清理临时文件。
-- **当前边界与集成**：未向 React 暴露任意 URL/路径下载命令；安装器与 Downloads 页面只调用后端构造的受控任务。已完成真实 Minecraft 1.8.9 + Forge 11.15.1.2318 安装（基础文件由我们的 SHA-1 下载器验证；Forge 安装器 JAR 经 SHA-1 校验后以无窗口 Java 8 桥接运行官方安装逻辑，其库由官方安装器自身校验；launchwrapper/asm-all 由我们的 SHA-1 下载器二次校验）。
+- **当前边界与集成**：未向 React 暴露任意 URL/路径下载命令；安装器与 Downloads 页面只调用后端构造的受控任务。已完成真实 Minecraft 1.8.9 + Forge 11.15.1.2318 安装；新安装资产与 Forge 缓存写入设置的有效缓存目录（默认 `%APPDATA%\com.spyglass.launcher\cache`，自定义目录在数据根外时通过独立 DownloadManager 仍执行相同官方主机/SHA-1/原子落盘规则，但该独立队列不进入主下载列表事件）。Forge 安装完成后，对所有 `clientreq=true` 库、Forge 主库、launchwrapper 与 asm-all 二次验证 SHA-1：优先使用生成 JSON 中的 40 位 checksum，缺失时仅从 `libraries.minecraft.net` / `maven.minecraftforge.net` 官方地址获取 `.sha1`，不匹配即安装失败且不写完成标记。
 - **JVM 启动安全**：`launch_game` 只接受受管实例 ID/默认最新已安装实例；结构化参数数组直接启动 `java.exe`，不经过 Shell；仅使用 Settings 中通过危险参数校验的 JVM 参数；游戏 Token 仅在 Rust 内存中，不返回前端/不记录日志；游戏 stdout/stderr 仅落入实例日志文件；进程 PID/退出码等状态不含敏感信息。当前尚无真实 Microsoft 登录，因此实际进入游戏待验收。
 
 ### 1.5.1 日志写入、读取与定位（已实现）
@@ -60,8 +60,9 @@
 - **受管写入范围**：`LauncherLog` 仅向启动器数据根目录下的 `logs/launcher.log` 追加写入；创建时检查日志目录非符号链接且必须为目录，解析规范路径后定位文件。单文件达到 2 MiB 时在下一次写入前轮转为同目录 `launcher.log.1`（仅保留一份备份），写入失败不会使启动器崩溃。
 - **日志内容约束与凭证边界**：`target` 仅保留 ASCII 字母数字、`-`、`_` 并截断 32 字符；消息移除控制字符、把换行/制表符替换为空格并限制 2048 字符，每条日志带时间戳、级别与目标前缀。日志只记录启动器版本/平台、下载校验完成或失败、安装阶段/百分比/失败原因、游戏进程启动/退出/失败、启动拒绝等非敏感状态；认证 Token、OAuth 授权码/Refresh Token 不传入日志器，不写入日志文件。
 - **只读发现白名单**：`LogsService` 只扫描 `launcher.log` / `launcher.log.1`，以及每个受管实例（实例目录必须规范位于启动器数据根目录内）下 `logs/install.log`、`logs/game-*.log` 与 `crash-reports/crash-*.txt`；逐文件检查 `symlink_metadata` 拒绝符号链接和非普通文件，规范化后再次要求位于数据根目录内，最多返回最近修改的 60 个文件。前端只接收透明 `id`，不能提交任意路径。
-- **有界读取**：`logs_read` 重新从受控发现结果中按 `id` 定位文件，只读取文件尾部最多 128 KiB 并以 `truncated` 明确告知前端较早内容未返回；内容以 UTF-8 有损解码为只读文本展示，不支持写入、删除或执行。
+- **有界读取**：`logs_read` 重新从受控发现结果中按 `id` 定位文件，只读取文件尾部最多 128 KiB 并以 `truncated` 明确告知前端较早内容未返回；内容以 UTF-8 有损解码为只读文本展示，不支持写入、删除或执行。前端搜索、级别过滤与实时跟随仅作用于已读取的只读文本，不额外扩大文件访问范围。
 - **受限定位**：`logs_reveal` 空 `entry_id` 只打开启动器自己的 `logs` 目录；有 `entry_id` 时必须匹配当前受控发现结果。Windows 上以无窗口标志启动 `explorer.exe`（文件使用 `/select,<canonical path>`，目录直接打开），不经过 Shell；非 Windows 返回不支持错误。最新 release 已实测“打开日志文件夹”打开 `%APPDATA%\com.spyglass.launcher\logs` 并选中 `launcher.log`，前端单元测试覆盖日志 `id` 传参。
+- **有界 ZIP 导出与自动崩溃归档**：`logs_export` 仅导出受控发现结果（`entryId` 为空导出全部，非空必须匹配已发现 ID），单文件上限 64 MiB、总计上限 256 MiB；归档内条目名由 Rust 从分类、安全实例 ID 与文件名白名单重建并去重，不采用前端路径；先写入 `logs/exports/*.part`、`fsync` 后原子重命名，导出目录拒绝符号链接并要求规范路径位于数据根内。游戏异常退出（failed 或非零退出码）时自动将最近最多 8 个该实例游戏输出/崩溃报告打包为 `spyglass-crash-<instance>-<ms>.zip`，仅落盘归档并记录日志；**远程上传未实现**（没有配置接收服务，不伪造上传成功）。
 - **About 页面数据边界**：版本、Tauri 版本、目标 MC/Forge/Java、平台、架构、构建配置全部来自 `get_app_info` 的编译期真实元数据；项目链接为固定的公开 GitHub 仓库/Issues/审批说明 URL。由于 Tauri 默认拒绝外部新窗口，点击链接统一由 `open_project_link` 处理：Rust 仅匹配 `repository`、`issues`、`appid_review` 三个资源键到硬编码 HTTPS 地址，再以无窗口 `rundll32 url.dll,FileProtocolHandler` 调用系统默认浏览器；未知键、任意 URL、`file://` 等一律拒绝（Rust 单元测试覆盖）。MIT 许可文本位于仓库根 `LICENSE`，字体 OFL 文本随 `src/assets/fonts/` 提供。
 
 ### 1.6 游戏内 Mod

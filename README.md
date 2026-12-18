@@ -1,5 +1,9 @@
 # Spyglass Client
 
+<p align="center">
+  <img src="docs/brand/logo.png" width="136" height="136" alt="Spyglass Client geometric S logo" />
+</p>
+
 > **Mojang AppID Review / 应用信息**：关于 Spyglass Launcher 的用途、官方 Microsoft/Xbox/Minecraft Services 登录流程、令牌仅存于 Windows Credential Manager 的安全说明、官方文件下载校验与公平游戏边界，请查看 **[docs/APPID-REVIEW.md](docs/APPID-REVIEW.md)**。
 
 面向 Minecraft Java Edition **1.8.9** 的 PvP 客户端生态，采用 Monorepo 组织，包含两个完全独立构建的部分：
@@ -8,7 +12,7 @@
 - **Spyglass Client Mod**（`client-mod/`）：Java 8 + Minecraft Forge 1.8.9（11.15.1.2318）+ ForgeGradle 2.1.6。
 
 > **当前状态：Phase 1 已完成；Phase 2 第一批（Core Experience & Launcher Integration）已落地。**
-> Mod 侧新增 **Target HUD、Notification System、HUD 单组件属性面板、Theme System（Minimal/Violet/Rose/Custom 全局主题、透明度/圆角/动画速度）**；启动器新增 **Microsoft OAuth 2.0 + PKCE、Xbox/XSTS/Minecraft Services 验证、Windows Credential Manager 令牌存储、Accounts 真实数据接入**，并已完成 Phase 3 首段：**Java 8 真实检测与 Settings 五区域持久化、Versions 官方目录与受管实例创建/复制/删除**（实例未安装游戏文件时明确标记，不伪造安装）。`SPYGLASS_MICROSOFT_CLIENT_ID` 与固定本地回调 `http://localhost:53682` 已配置到启动器配置目录 `oauth.json`；真实浏览器登录回调成功，OAuth 授权码兑换、Xbox Live、XSTS 均已通过，但 `Minecraft Services 登录` 返回 403 `Invalid app registration`：Mojang 要求应用 ID 获得白名单批准后才能兑换 Minecraft 令牌，这是应用级限制，与账号正版无关。需通过官方表单 `https://aka.ms/mce-reviewappid` 为该应用 ID 申请批准（说明 `https://aka.ms/AppRegInfo`），获批后换用获批的 `clientId` 再登录；Launcher 已实现真实 **Minecraft 1.8.9 + Forge 11.15.1.2318 安装器/Downloads 页面/JVM 启动与进程监控**，并在真实桌面窗口完成 `Spyglass 1.8.9` 实例安装验证（758 个基础文件 SHA-1 校验通过、Forge 安装成功）；启动器现已接入 **Logs 日志与崩溃报告**（真实读取启动器运行、安装、游戏输出与崩溃报告，支持分类筛选、大日志尾部提示与安全打开所在位置）与 **About 关于页面**（真实后端元数据、项目链接、许可证与声明，MIT 许可证见根目录 `LICENSE`）；实际进入 Minecraft 游戏主菜单/世界仍需完成 Microsoft 账号登录后验收，自动更新、Windows 安装包与 GitHub Releases 尚未完成，界面不会伪造成功状态。完整清单见 [docs/COMPLETED-FEATURES.md](docs/COMPLETED-FEATURES.md)，Mod 细节见 [client-mod/README.md](client-mod/README.md)。
+> Mod 侧新增 **Target HUD、Notification System、HUD 单组件属性面板、Theme System（Minimal/Violet/Rose/Custom 全局主题、透明度/圆角/动画速度）**；启动器新增 **Microsoft OAuth 2.0 + PKCE、Xbox/XSTS/Minecraft Services 验证、Windows Credential Manager 令牌存储、Accounts 真实数据接入**，并已完成 Phase 3 首段：**Java 8 真实检测与 Settings 五区域持久化、Versions 官方目录与受管实例创建/复制/删除**（实例未安装游戏文件时明确标记，不伪造安装）。`SPYGLASS_MICROSOFT_CLIENT_ID` 与固定本地回调 `http://localhost:53682` 已配置到启动器配置目录 `oauth.json`；真实浏览器登录回调成功，OAuth 授权码兑换、Xbox Live、XSTS 均已通过，但 `Minecraft Services 登录` 返回 403 `Invalid app registration`：Mojang 要求应用 ID 获得白名单批准后才能兑换 Minecraft 令牌，这是应用级限制，与账号正版无关。需通过官方表单 `https://aka.ms/mce-reviewappid` 为该应用 ID 申请批准（说明 `https://aka.ms/AppRegInfo`），获批后换用获批的 `clientId` 再登录；Launcher 已实现真实 **Minecraft 1.8.9 + Forge 11.15.1.2318 安装器/Downloads 页面/JVM 启动与进程监控**，并在真实桌面窗口完成 `Spyglass 1.8.9` 实例安装验证（758 个基础文件 SHA-1 校验通过、Forge 安装成功）；启动器已接入 **几何 S 新品牌 Logo**（PNG/SVG 资产、全部 Tauri/Windows/Android/iOS 图标与 README 品牌图）以及 **Logs 日志与崩溃报告**（分类筛选、文件/内容搜索、级别过滤、实时跟随、ZIP 导出、异常退出自动本地崩溃归档与安全定位）与 **About 关于页面**；Settings 自定义游戏/缓存目录已实际用于启动和新安装，Forge 安装库增加 SHA-1 二次校验。**Windows MSI 与 NSIS 安装包已成功构建并随 `v0.1.0` 预发布上传 GitHub Releases**（未签名）；Client Mod 新增 **Hit Indicator、Direction HUD、Armor Status、Zoom、Item Physics、First Person Animations、Motion Blur、Scoreboard HUD、Block Overlay、Freelook** 共 10 个视觉模块与 HUD 编辑器 Crosshair/Target 专用控件（内置模块总数 15，JUnit 211 项通过）。实际进入 Minecraft 世界与新增模块真机目视交互仍待完成 Microsoft 登录/游戏内回归；代码签名、自动更新与外部崩溃上传服务尚未完成，界面不会伪造成功状态。完整清单与发布校验和见 [docs/COMPLETED-FEATURES.md](docs/COMPLETED-FEATURES.md)，发布页见 [v0.1.0 Prerelease](https://github.com/fguyfguiyytu/Spyglass-Client/releases/tag/v0.1.0)。
 
 ## 目标版本
 
@@ -115,7 +119,8 @@ Spyglass Client/
 - 桌面应用启动时加载打包后的 React 前端，以轻量 Launchpad 布局显示窄图标侧栏、简洁顶栏、大幅启动 Hero 与右侧运行状态栏；Hash 路由连接 Home、Accounts、Versions、Downloads、Logs、Settings、About 七个页面，已无可展示假功能的占位页面。
 - React 通过受控 `invoke` 调用真实 Rust 命令：`get_app_info` / `ping_backend` 握手、Microsoft OAuth 与凭据管理、Java 8 检测与设置、官方版本目录与实例管理、真实 Minecraft 1.8.9 + Forge 安装/校验、JVM 启动状态、日志读取与安全定位；错误均展示真实后端文本。
 - Launcher 的日志与崩溃报告页面读取真实的 `launcher.log`、实例安装日志、游戏输出与崩溃报告；About 页面展示真实后端元数据、项目链接、许可证与商标声明。
-- 当前外部边界：Microsoft OAuth 登录在 Minecraft Services 阶段仍受 Mojang AppID 白名单审批阻塞，真实进入游戏待验收；自动更新与 Windows 安装包仍待完成。界面不会伪造登录、下载、校验或启动成功。
+- 发布产物：`v0.1.0` 预发布提供未签名 Windows MSI（`Spyglass Launcher_0.1.0_x64_en-US.msi`，5,107,712 B）、NSIS 安装程序（`Spyglass Launcher_0.1.0_x64-setup.exe`，3,787,833 B）、Client Mod JAR（`SpyglassClient-0.1.0.jar`，973,320 B）与 `SHA256SUMS.txt`；新增 `.github/workflows/release.yml` 支持 tag 触发构建与发布。
+- 当前外部边界：Microsoft OAuth 登录在 Minecraft Services 阶段仍受 Mojang AppID 白名单审批阻塞，真实正版登录/进入游戏待验收；代码签名、自动更新、远程崩溃上传接收服务与真机游戏内目视回归仍待完成。界面不会伪造登录、下载、校验或启动成功。
 - 锁文件保持独立：Launcher 使用 `package-lock.json` 与 `Cargo.lock`，Client Mod 使用 JDK 8 + Gradle Wrapper 4.10.3；最新测试与真实桌面验证记录见 [docs/COMPLETED-FEATURES.md](docs/COMPLETED-FEATURES.md)。
 
 详细架构与设计文档见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)；路线图见 [docs/ROADMAP.md](docs/ROADMAP.md)。

@@ -85,7 +85,7 @@ public class ConfigBuiltinIntegrationTest {
         fps.setLayer(1);
 
         ConfigSnapshot snapshot = ConfigBindings.capture(modules, huds);
-        assertEquals(5, snapshot.getModules().size());
+        assertEquals(15, snapshot.getModules().size());
         assertEquals(9, snapshot.getHuds().size());
         assertTrue(snapshot.getModules().get("HUD Theme").getSettings().get("Custom Accent") instanceof RenderColor);
         assertTrue(snapshot.getHuds().containsKey("crosshair"));

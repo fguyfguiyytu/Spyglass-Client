@@ -51,7 +51,7 @@ flowchart LR
 | `instances_list` / `instances_create` / `instances_copy` / `instances_delete` | React → Rust | 实例列表/实例 | 管理受管实例目录与原子元数据；未安装游戏文件时明确返回 `not_installed`。 |
 | `instances_install` / `installs_list` / `downloads_list` | React → Rust | 任务快照 | 后台真实安装 Minecraft 1.8.9 + Forge，查询安装/下载任务；进度经 `install-progress` / `download-progress` 事件推送。 |
 | `launch_game` / `game_status` | React → Rust | 游戏状态 | 结构化 JVM 启动与进程监控；仅返回实例/PID/退出码/日志路径等安全状态。 |
-| `logs_list` / `logs_read` / `logs_reveal` | React → Rust | 日志列表/尾部内容/空 | 只读发现受管数据目录中的启动器、安装、游戏与崩溃日志；`logs_read` 最多返回尾部 128 KiB 与 `truncated`；`logs_reveal` 仅接受已发现日志的 `id` 或空值（打开启动器日志目录），不接收任意路径。 |
+| `logs_list` / `logs_read` / `logs_reveal` / `logs_export` | React → Rust | 日志列表/尾部内容/空/ZIP 结果 | 只读发现受管数据目录中的启动器、安装、游戏与崩溃日志；`logs_read` 最多返回尾部 128 KiB 与 `truncated`；`logs_reveal` 仅接受已发现日志的 `id` 或空值；`logs_export` 仅把已发现日志按受控条目名打包到 `logs/exports`（有大小上限、`.part` 原子落盘），不接收任意路径或上传 URL。 |
 
 ### 前端模块
 
@@ -65,7 +65,8 @@ flowchart LR
 | `src/features/settings/` | Settings 五个真实设置区域与校验/保存/Java 检测交互。 |
 | `src/features/versions/` | Versions 官方目录、实例创建/复制/删除、真实安装与启动交互。 |
 | `src/features/downloads/` | Downloads 真实安装任务/下载进度/校验状态，订阅 Tauri 进度事件并轮询同步。 |
-| `src/features/logs/` | Logs 日志与崩溃报告：分类筛选、真实列表与只读查看器、大日志截断提示、安全定位日志位置、空状态/错误重试。 |
+| `src/features/logs/` | Logs 日志与崩溃报告：分类/文件名/实例搜索、内容关键词与级别过滤、实时跟随、大日志截断提示、ZIP 导出、安全定位与空/错误状态；异常退出时后端自动生成本地崩溃归档。 |
+| `src/features/about/` 同类 | About 使用 `BrandMark` 几何 S 新品牌资源；`src/assets/brand/` 保存透明 PNG 与描摹 SVG。 |
 | `src/features/about/` | About 真实后端元数据、品牌/作者、项目链接、许可证与商标声明、离线诚实提示。 |
 | `src/services/backend.ts` / `auth.ts` / `settings.ts` / `versions.ts` / `downloads.ts` / `launcher.ts` / `logs.ts` | 唯一 Tauri invoke 访问点（系统状态、认证、设置、版本/下载/启动与日志分组）。 |
 | `src/styles/global.css` | 设计 token、布局、动效与响应式规则。 |
