@@ -122,11 +122,11 @@ public final class CrosshairHud extends HUDComponent {
         if (outline) {
             RenderColor halo = fade(RenderColor.rgba(0, 0, 0, 86));
             // A single subtle dark backing pass keeps the crisp light crosshair readable on bright scenes.
-            drawArms(renderer, cx + 0.5F, cy + 0.5F, thickness + 1.1F, halo);
+            drawArms(renderer, cx + 0.5F, cy + 0.5F, thickness + 1.0F, halo);
             if (style != CrosshairStyle.CROSS) {
                 float outlineDot = dotSize + 1.0F;
-                renderer.drawRoundedRect(cx - outlineDot * 0.5F + 0.5F, cy - outlineDot * 0.5F + 0.5F,
-                        outlineDot, outlineDot, Math.min(outlineDot * 0.5F, 1.5F), halo, 6);
+                renderer.drawRect(cx - outlineDot * 0.5F + 0.5F, cy - outlineDot * 0.5F + 0.5F,
+                        outlineDot, outlineDot, halo);
             }
         }
         drawLayer(renderer, cx, cy, main);
@@ -137,20 +137,15 @@ public final class CrosshairHud extends HUDComponent {
             drawArms(renderer, cx, cy, thickness, color);
         }
         if (style != CrosshairStyle.CROSS) {
-            float radius = Math.min(dotSize * 0.5F, 1.5F);
-            renderer.drawRoundedRect(cx - dotSize * 0.5F, cy - dotSize * 0.5F, dotSize, dotSize, radius, color, 6);
+            renderer.drawRect(cx - dotSize * 0.5F, cy - dotSize * 0.5F, dotSize, dotSize, color);
         }
     }
 
     private void drawArms(RenderManager renderer, float cx, float cy, float stroke, RenderColor color) {
-        float radius = stroke * 0.5F;
-        float half = stroke * 0.5F;
-        // Left and right arms.
-        renderer.drawRoundedRect(cx - gap - length, cy - half, length, stroke, radius, color, 6);
-        renderer.drawRoundedRect(cx + gap, cy - half, length, stroke, radius, color, 6);
-        // Top and bottom arms.
-        renderer.drawRoundedRect(cx - half, cy - gap - length, stroke, length, radius, color, 6);
-        renderer.drawRoundedRect(cx - half, cy + gap, stroke, length, radius, color, 6);
+        renderer.drawLine(cx - gap - length, cy, cx - gap, cy, color, stroke);
+        renderer.drawLine(cx + gap, cy, cx + gap + length, cy, color, stroke);
+        renderer.drawLine(cx, cy - gap - length, cx, cy - gap, color, stroke);
+        renderer.drawLine(cx, cy + gap, cx, cy + gap + length, color, stroke);
     }
 
     private static float validateRange(float value, float min, float max, String name) {

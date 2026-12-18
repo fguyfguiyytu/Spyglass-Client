@@ -86,7 +86,7 @@ public class ConfigBuiltinIntegrationTest {
 
         ConfigSnapshot snapshot = ConfigBindings.capture(modules, huds);
         assertEquals(15, snapshot.getModules().size());
-        assertEquals(9, snapshot.getHuds().size());
+        assertEquals(10, snapshot.getHuds().size());
         assertTrue(snapshot.getModules().get("HUD Theme").getSettings().get("Custom Accent") instanceof RenderColor);
         assertTrue(snapshot.getHuds().containsKey("crosshair"));
         List<String> encodeWarnings = new ArrayList<String>();

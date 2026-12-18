@@ -376,11 +376,24 @@ public abstract class HUDComponent {
      */
     protected final void drawSurface(float width, float height, float radius) {
         if (!backgroundEnabled) {
+            drawSurfaceRule(width, height);
             return;
         }
         RenderManager renderer = RenderManager.getInstance();
-        renderer.drawRoundedRect(0.0F, 0.0F, width, height, radius, fade(HudStyle.SURFACE), 6);
-        renderer.drawRoundedOutline(0.0F, 0.0F, width, height, radius, 0.75F, fade(HudStyle.BORDER_SUBTLE), 6);
+        float corner = Math.max(0.0F, Math.min(radius, HudStyle.CORNER_RADIUS));
+        renderer.drawRoundedRect(0.0F, 0.0F, width, height, corner, fade(HudStyle.SURFACE), 3);
+        renderer.drawOutline(0.0F, 0.0F, width, height, fade(HudStyle.BORDER_SUBTLE), HudStyle.stroke());
+        renderer.drawLine(0.0F, 0.0F, Math.min(width, 14.0F), 0.0F, fade(HudStyle.ACCENT), HudStyle.stroke());
+    }
+
+    /**
+     * When backgrounds are disabled, Hybrid Linear still keeps a single thin
+     * top rule so structural linework remains visible without a card.
+     */
+    private void drawSurfaceRule(float width, float height) {
+        RenderManager renderer = RenderManager.getInstance();
+        renderer.drawLine(0.0F, 0.0F, width, 0.0F, fade(HudStyle.DIVIDER), HudStyle.stroke());
+        renderer.drawLine(0.0F, 0.0F, Math.min(width, 12.0F), 0.0F, fade(HudStyle.ACCENT), HudStyle.stroke());
     }
 
     protected final void drawSurface(float width, float height) {

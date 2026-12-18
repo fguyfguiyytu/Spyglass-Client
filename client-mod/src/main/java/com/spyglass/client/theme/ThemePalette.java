@@ -7,8 +7,8 @@ import java.util.Objects;
 /** Immutable resolved colours for one theme, including derived shades. */
 public final class ThemePalette {
     public static final ThemePalette MINIMAL = new ThemePalette(
-            RenderColor.rgb(92, 184, 196), RenderColor.rgb(176, 184, 196),
-            RenderColor.rgb(12, 15, 20), RenderColor.rgb(245, 247, 250));
+            RenderColor.rgb(140, 168, 200), RenderColor.rgb(161, 166, 174),
+            RenderColor.rgb(16, 17, 20), RenderColor.rgb(241, 242, 244));
     public static final ThemePalette VIOLET = new ThemePalette(
             RenderColor.rgb(148, 132, 196), RenderColor.rgb(153, 150, 184),
             RenderColor.rgb(13, 14, 22), RenderColor.rgb(243, 241, 250));

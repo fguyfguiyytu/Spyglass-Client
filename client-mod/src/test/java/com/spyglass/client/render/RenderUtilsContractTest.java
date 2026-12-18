@@ -58,6 +58,37 @@ public class RenderUtilsContractTest {
     }
 
     @Test
+    public void hybridLinearLinePrimitivesValidateBeforeTouchingOpenGl() {
+        RenderColor color = HybridPalette.ACCENT;
+        RenderColor transparent = color.withAlpha(0);
+        assertThrows(NullPointerException.class, () -> RenderUtils.drawLine(0.0F, 0.0F, 1.0F, 1.0F, null, 1.0F));
+        assertThrows(IllegalArgumentException.class, () -> RenderUtils.drawLine(Float.NaN, 0.0F, 1.0F, 1.0F, color, 1.0F));
+        assertThrows(IllegalArgumentException.class, () -> RenderUtils.drawLine(0.0F, 0.0F, 1.0F, 1.0F, color, -1.0F));
+        RenderUtils.drawLine(0.0F, 0.0F, 1.0F, 1.0F, transparent, 1.0F);
+        RenderUtils.drawLine(1.0F, 1.0F, 1.0F, 1.0F, color, 1.0F);
+        RenderUtils.drawLine(0.0F, 0.0F, 1.0F, 1.0F, color, 0.0F);
+
+        assertThrows(NullPointerException.class, () -> RenderUtils.drawOutline(0.0F, 0.0F, 10.0F, 10.0F, null));
+        assertThrows(IllegalArgumentException.class, () -> RenderUtils.drawOutline(0.0F, 0.0F, 10.0F, 10.0F, color, -0.5F));
+        assertThrows(IllegalArgumentException.class, () -> RenderUtils.drawOutline(0.0F, 0.0F, -1.0F, 10.0F, color));
+        RenderUtils.drawOutline(0.0F, 0.0F, 10.0F, 10.0F, transparent);
+        RenderUtils.drawOutline(0.0F, 0.0F, 0.0F, 10.0F, color);
+
+        assertThrows(NullPointerException.class, () -> RenderUtils.drawCornerFrame(0.0F, 0.0F, 10.0F, 10.0F, 4.0F, null));
+        assertThrows(IllegalArgumentException.class, () -> RenderUtils.drawCornerFrame(0.0F, 0.0F, 10.0F, 10.0F, -1.0F, color));
+        assertThrows(IllegalArgumentException.class, () -> RenderUtils.drawCornerFrame(0.0F, 0.0F, 10.0F, 10.0F, 4.0F, color, -1.0F));
+        RenderUtils.drawCornerFrame(0.0F, 0.0F, 10.0F, 10.0F, 4.0F, transparent);
+        RenderUtils.drawCornerFrame(0.0F, 0.0F, 0.0F, 10.0F, 4.0F, color);
+
+        assertThrows(NullPointerException.class, () -> RenderUtils.drawDivider(0.0F, 0.0F, 10.0F, null));
+        assertThrows(IllegalArgumentException.class, () -> RenderUtils.drawDivider(0.0F, 0.0F, -1.0F, color));
+        RenderUtils.drawDivider(0.0F, 0.0F, 0.0F, color);
+        RenderUtils.drawDivider(0.0F, 0.0F, 10.0F, transparent);
+        RenderUtils.drawVerticalDivider(0.0F, 0.0F, 0.0F, color);
+        assertThrows(IllegalArgumentException.class, () -> RenderUtils.drawVerticalDivider(0.0F, 0.0F, -1.0F, color));
+    }
+
+    @Test
     public void textEntryPointsValidateBeforeTouchingOpenGl() {
         RenderColor color = CyberPalette.TEXT_PRIMARY;
         assertThrows(NullPointerException.class, () -> RenderUtils.drawString(null, 0.0F, 0.0F, color));

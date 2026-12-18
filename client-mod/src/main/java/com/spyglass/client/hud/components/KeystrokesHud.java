@@ -3,6 +3,7 @@ package com.spyglass.client.hud.components;
 import com.spyglass.client.hud.HUDComponent;
 import com.spyglass.client.hud.HUDContext;
 import com.spyglass.client.hud.HudStyle;
+import com.spyglass.client.render.HybridPalette;
 import com.spyglass.client.render.RenderColor;
 import com.spyglass.client.render.RenderManager;
 import com.spyglass.client.render.font.UiFont;
@@ -11,9 +12,9 @@ import net.minecraft.client.settings.GameSettings;
 import org.lwjgl.input.Mouse;
 
 /**
- * Quiet, modern keystroke overlay showing W/A/S/D, mouse buttons, jump and
- * movement modifiers as soft, small-radius keycaps. Active keys pick up only
- * a restrained low-saturation accent fill.
+ * Technical square-border keystrokes overlay. Keys are unfilled dark frames;
+ * pressing a key brightens the border and shifts the label to the primary
+ * text tone instead of flooding the key with accent colour.
  */
 public final class KeystrokesHud extends HUDComponent {
     public static final String ID = "keystrokes";
@@ -31,7 +32,7 @@ public final class KeystrokesHud extends HUDComponent {
     private static final float SPACE_Y = MOUSE_Y + MOUSE_ROW_HEIGHT + 3.0F;
     private static final float MODIFIER_Y = SPACE_Y + MODIFIER_ROW_HEIGHT + 3.0F;
     private static final float HEIGHT = MODIFIER_Y + MODIFIER_ROW_HEIGHT;
-    private static final float KEY_RADIUS = 3.5F;
+    private static final float KEY_RADIUS = 1.0F;
     private static final float FONT_SIZE = 8.4F;
     private static final float MODIFIER_FONT_SIZE = 7.4F;
 
@@ -64,7 +65,7 @@ public final class KeystrokesHud extends HUDComponent {
         boolean leftMouse = Mouse.isButtonDown(0);
         boolean rightMouse = Mouse.isButtonDown(1);
 
-        drawSurface(WIDTH, HEIGHT, 4.0F);
+        drawSurface(WIDTH, HEIGHT, HudStyle.CORNER_RADIUS);
 
         float middleX = KEY_SIZE + KEY_GAP;
         float thirdX = (KEY_SIZE + KEY_GAP) * 2.0F;
@@ -85,12 +86,13 @@ public final class KeystrokesHud extends HUDComponent {
                          String label, boolean pressed, float fontSize) {
         RenderManager renderer = RenderManager.getInstance();
         RenderColor accent = getAccentColor();
-        RenderColor idleFill = backgroundEnabled()
-                ? fade(RenderColor.rgba(255, 255, 255, 16))
-                : fade(RenderColor.rgba(16, 19, 25, 104));
-        RenderColor fill = pressed ? accent.multiplyAlpha(0.85F) : idleFill;
+        RenderColor border = pressed ? accent : fade(HudStyle.DIVIDER);
+        RenderColor fill = pressed
+                ? accent.multiplyAlpha(0.14F)
+                : fade(HybridPalette.rgba(HybridPalette.BACKGROUND, backgroundEnabled() ? 150 : 90));
         RenderColor text = pressed ? fade(HudStyle.TEXT_PRIMARY) : fade(HudStyle.TEXT_SECONDARY);
-        renderer.drawRoundedRect(x, y, width, height, KEY_RADIUS, fill, 6);
+        renderer.drawRoundedRect(x, y, width, height, KEY_RADIUS, fill, 3);
+        renderer.drawOutline(x, y, width, height, border, pressed ? HudStyle.stroke() + 0.6F : HudStyle.stroke());
 
         float textWidth = UiFont.BODY_STRONG.width(label, fontSize);
         float textHeight = UiFont.BODY_STRONG.getLineHeight(fontSize);

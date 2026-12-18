@@ -1,13 +1,13 @@
 # Spyglass Client 已完成功能文档
 
-> 更新日期：2026-12-18（Phase 2 第一批 + Phase 3 Java/Settings/Versions + Client Mod Theme System + OAuth Client ID 配置 + Launcher 真实下载/安装/启动核心更新）  
+> 更新日期：2026-12-18（Client Mod Hybrid Linear UI 重设计 + 15 个内置模块/10 个 HUD 组件 + Launcher 品牌/日志/目录生效/Windows 安装包与 v0.1.0 预发布更新）
 > 范围：只记录当前仓库中已经实现并经过构建/测试的功能。尚未接入或尚未真实验收的内容列在文末，不把占位页面、规划项或缺少真实账号验收的授权流程算作最终完成。
 
 ## 1. 当前状态总览
 
 | 部分 | 位置 | 技术栈 | 当前状态 |
 | --- | --- | --- | --- |
-| Spyglass Client Mod | `client-mod/` | Java 8、Minecraft Forge 1.8.9-11.15.1.2318、Gradle 4.10.3、ForgeGradle 2.1.6 | 模块、渲染、动画、HUD、HUD 编辑器、ClickGUI、异步配置系统均已完成；可构建 JAR 与运行 Forge 开发客户端 |
+| Spyglass Client Mod | `client-mod/` | Java 8、Minecraft Forge 1.8.9-11.15.1.2318、Gradle 4.10.3、ForgeGradle 2.1.6 | 模块、渲染、动画、HUD、HUD 编辑器、ClickGUI、异步配置系统均已完成，并采用 **Hybrid Linear** 视觉语言；**15 个内置模块、10 个 HUD 组件、41 个测试套件 220 项 JUnit 通过**；可构建约 984 KB JAR 与运行 Forge 1.8.9 客户端 |
 | Spyglass Launcher | `launcher/` | Rust、Tauri 2、React、TypeScript、Vite | **Phase 1 Foundation 已完成**；Home Launchpad 为轻量参考布局；**Accounts 已接入真实 Microsoft OAuth/Xbox/XSTS/Minecraft Services 与 Windows 凭据存储**（Client ID 已配置到用户环境变量及启动器配置目录 `oauth.json`，通过 Entra 授权端点跳转验证，真实账号交互登录待验收）；**Settings 已接入真实 Java 8 检测、分区域设置与持久化**；**Versions 已接入 Mojang/Forge 官方版本目录、受管实例创建/复制/删除、真实 Minecraft 1.8.9 + Forge 11.15.1.2318 安装**；**Downloads 页面已接入真实下载队列/安装进度/SHA 校验状态**；**Home 与 Versions 已接入真实 JVM 启动与进程监控**（真实游戏启动需先完成 Microsoft 账号登录；启动参数/安装文件已验证，完整进入游戏待真实账号验收）；**Logs 日志与崩溃报告页面已接入真实只读日志列表/查看/安全定位，About 页面已接入真实后端元数据、项目链接、MIT/字体许可与声明**；全部功能页均为真实实现，无可展示假功能的占位页 |
 
 核心约束保持一致：Minecraft、Forge、Java 目标与 Gradle 工具链未升级；Launcher 与 Client Mod 的依赖、构建和锁文件相互独立；不包含自动攻击、自动瞄准、Reach/Velocity 修改或反作弊绕过功能。
@@ -120,24 +120,25 @@ D:\Spyglass Client\launcher\src-tauri\target\release\spyglass-launcher.exe
 - 预设与自定义全局颜色：Primary、Secondary、Background、Text；支持组件作用域开关（ClickGUI / HUD / Notifications / Editors）、全局不透明度、HUD 默认圆角与动画速度倍率。
 - **真实渲染接入**：`ThemeManager` 仅更新 `HudStyle`/`CyberPalette` 渲染期 token（文本、表面、强调、面板、边框等）供 HUD、通知叠加、HUD 编辑器与 ClickGUI 使用；HUD 组件强调色在 `getAccentColor()` 按当前主题解析，全局不透明度乘入组件有效透明度；HUD 淡入/位置过渡与 ClickGUI、HUD 编辑器动画时间按 `Animation Speed` 缩放。
 - **不破坏布局与模块状态**：切换主题不会调用模块开关，也不会修改 HUD 组件的位置、缩放、颜色字段、背景、锁定或图层；`ThemeModule` 被禁用时恢复默认 token。JUnit 专门验证切换主题前后模块状态与 HUD 布局字段保持不变。
-- **持久化**：`ThemeModule` 的 12 个设置通过现有配置预设 JSON 自动保存/加载；旧预设缺少时自动使用默认 Minimal 主题。字体继续使用已打包的现代无衬线 Inter/Rajdhani，不提供未实现的像素或额外字库选项。
-- **验证边界**：本次仅完成 JUnit 与构建验证，尚未在真实 Minecraft 窗口内目视回归新主题渲染。
+- **持久化**：`ThemeModule` 的 14 个设置（新增 `Line Width` 与 `Spacing`）通过现有配置预设 JSON 自动保存/加载；旧预设缺少新字段或新增 HUD 组件时自动使用默认值。Minimal 默认调色板已切换为 Hybrid Linear。字体继续使用已打包的现代无衬线 Inter/Rajdhani，不提供未实现的像素或额外字库选项。
+- **验证边界**：Theme System 的 JUnit 与构建验证已通过；真实 `runClient` 已加载世界且 HUD 渲染无异常，但主题/通知/编辑器控件仍待完成逐项目视与鼠标交互回归。
 
 ### 3.5 HUD 系统
 
-已从早期霓虹风格重设计为 **Modern Minimalist（现代简约）**：现代无衬线字体、近白/浅灰信息文字、低饱和雾青强调色、小圆角半透明深色底卡、克制淡入与位置过渡。
+当前 HUD 已升级为 **Hybrid Linear**：技术线框、几何结构、编辑排版线条；单一冷灰蓝强调色 `#8CA8C8`，深色平面背景替代实体圆角卡片。左下状态区与右下操作区保留原有组件与数据来源。
 
 | 组件 ID | 显示内容 | 数据来源与行为 |
 | --- | --- | --- |
-| `fps` | FPS 数值 | `Minecraft.getDebugFPS()`，负值按 0 |
+| `fps` | 品牌 `SPYGLASS` 眉题 + FPS 数值 | `Minecraft.getDebugFPS()`，负值按 0；作为左上信息区品牌锚点 |
 | `cps` | 左键/右键 CPS | 最近 1 秒真实物理鼠标左右键点击窗口，停止点击后自动衰减 |
-| `ping` | 延迟毫秒 | Tab 玩家列表 `NetworkPlayerInfo.getResponseTime()`，不发送额外探测包、不伪造数据 |
-| `coordinates` | X/Y/Z 整数坐标与八向方位 | 本地玩家位置与水平朝向；负坐标按正确方块向下取整 |
+| `ping` | 延迟毫秒 | Tab 玩家列表 `NetworkPlayerInfo.getResponseTime()`；默认位于左上 FPS 右侧，与 Coordinates 组成信息区 |
+| `coordinates` | X/Y/Z 整数坐标与八向方位 | 本地玩家位置与水平朝向；负坐标按正确方块向下取整，位于左上品牌/FPS 下方 |
 | `keystrokes` | W/A/S/D、LMB/RMB、SPACE、SHIFT、SPRINT 键帽 | `GameSettings` 实际按键绑定与物理鼠标键，按下时强调色高亮 |
 | `armor` | 四件装备图标、耐久条与百分比 | 实际护甲栏与原版 1.8.9 物品图标；正常隐藏，编辑模式显示占位格 |
 | `potion` | 药水名称、罗马等级、剩余时间 | 实际激活的药水效果，按名称排序，无效果时正常隐藏 |
 | `crosshair` | 现代矢量准星 | 程序化十字 / 圆点 / 十字+圆点样式，不使用贴图或像素图标 |
-| `target` | Target HUD：玩家名称、生命值/血条、距离、四件护甲图标、玩家头像、受伤反馈 | 由 `TargetTracker` 每个客户端 tick 缓存真实可见目标：优先准星命中的存活玩家，否则 5 秒内最近被本地玩家攻击且存活、同世界、距离 ≤ 8 格的玩家；离开/死亡/超出距离自动清除；不攻击、不改战斗判定。身份卡片采用现代简约风格，血条使用 `AnimationManager` 平滑过渡；编辑器无目标时显示 `Target Preview` |
+| `target` | Target HUD：玩家名称、生命值/血条、距离、四件护甲图标、玩家头像、受伤反馈 | 由 `TargetTracker` 每个客户端 tick 缓存真实可见目标：优先准星命中的存活玩家，否则 5 秒内最近被本地玩家攻击且存活、同世界、距离 ≤ 8 格的玩家；离开/死亡/超出距离自动清除；不攻击、不改战斗判定。血条使用 `AnimationManager` 平滑过渡；编辑器中无目标时显示 `Target Preview` |
+| `active_modules` | 右上 Active Modules 列表 | 读取 `ModuleManager.getEnabledModules()`，仅列出启用模块（排除自身），细竖线标识并带启用时的线条延伸过渡；默认位于右上角，空列表在游玩时隐藏、编辑模式显示占位 |
 
 **统一属性与适配**
 
@@ -227,6 +228,23 @@ config/spyglassclient/
 /spyglassconfig refresh             # 重新扫描目录
 /spyglassconfig help                # 帮助
 ```
+
+### 3.7.1 Hybrid Linear UI 重设计（本次完成）
+
+设计方向：Technical Linework + Geometric Structure + Editorial Typography + Dark Monochrome + Single Accent。
+
+- **统一 Token（`render/HybridPalette` 与 `hud/HudStyle`）**：Background `#101114`、Panel `#1B1D21`、Divider `#353940`、Secondary `#A1A6AE`、Primary `#F1F2F4`、Accent `#8CA8C8`；HUD 默认圆角 1.5px、线宽 1.0px、间距 6.0px。`CyberPalette` 旧 token 名称保留并映射到单色 Hybrid Linear 默认值；`ThemePalette.MINIMAL` 同步新色板，Violet/Rose/Custom 仍向后兼容。
+- **Theme 扩展**：`ThemeSettings` 与 `ThemeModule` 新增 `Line Width`（0.5–2.0px）与 `Spacing`（4–10px）；`HudStyle.applyTheme` 支持颜色/圆角/线宽/间距并在 `resetThemeTokens` 完整恢复；旧 JSON 预设缺失字段使用默认值。
+- **公共绘制 API（`RenderUtils` / `RenderManager`）**：新增 `drawLine`（带厚度四边形）、`drawOutline`（可配置厚度直角描边）、`drawCornerFrame`（四角 L 型 Corner Brackets）、`drawDivider` / `drawVerticalDivider`；全部复用 `RenderStateGuard`/`RenderBatch` 进行 OpenGL 状态保存与恢复；原有 `fillRect`/渐变/圆角等 API 保持兼容。
+- **HUD 升级**：
+  - `HUDComponent.drawSurface` 改为平面半透明深色面板 + 1px 细线描边 + 左上短强调线；背景关闭时保留顶部结构细线；所有 HUD 仍遵守 opacity/theme/scale 与配置布局。
+  - `FpsHud` 成为左上信息区锚点（`SPYGLASS` 眉题 + 细分隔线 + FPS）；`PingHud` 移至其右侧；`CoordinatesHud` 放在下一行；`CpsHud` 移至右下操作区上方；`PotionHud` 移至左下状态区，`ArmorHud` 保持左下。
+  - `KeystrokesHud` 改为方形无填充按键框，按下只提升边框亮度与轻微强调色底；`ArmorHud` 改为方形耐久轨道；`PotionHud` 改为左侧短竖线 + 行分隔线；`TargetHud` 改为平面卡片、左侧识别线、方形血条与头像框；`CrosshairHud` 改为细线十字/方形中心点并保留原可配置参数。
+  - 新增 `ModuleListHud`（ID `active_modules`）作为右上 Active Modules；HUD 组件总数由 9 增至 10，旧预设自动补全新组件默认值。
+- **HUD Editor**：选中组件仅显示 1px 细实线边框与四角 L 型角标；未选中不再绘制边框；悬停仅显示轻描边；拖动时通过纯 Java `HudAlignment` 对其他组件与画布中心的左/中/右、上/中/下边线做 4px 阈值吸附，并仅在拖动期间绘制水平/垂直对齐辅助线，释放或退出编辑器后隐藏；面板/工具栏/按钮/滑杆/色板改为直角线框与细轨道，保留 Position/Scale/Opacity/Color/Lock/Visibility/Layer/Reset 以及 Crosshair/Target 专用控件。
+- **ClickGUI**：以原有交互模型为基础重做呈现层：默认目标尺寸 625×390（紧凑视口自适应），顶栏含 `SPYGLASS`、版本 `1.8.9`、可实际最小化/还原与关闭的线框控件；三栏 145/230/250 基准（小尺寸自动压缩）；左侧分类仅用 2px 强调竖线、亮度与 3px 水平位移动画表示选中；中间模块行 36px，左侧名称、右侧 ON/OFF 状态与右缘短指示线、底部细分隔线；搜索框与滚动条改为直角描边；右侧设置栏改为小节标签 + 细分隔线 + 统一 Toggle（方形细线轨道/滑块）、Slider（细轨道/方形滑块）、Dropdown（方形边框列表）、Mode 方形选项、Keybind 线框按钮、Color Picker 方形预览与细滑轨；新增可点击 `RESET SETTINGS` 实际重置当前模块设置与快捷键；打开/关闭/分栏切换动画缩短为 100–160ms，保留 `AnimationManager`。
+- **Notifications**：`NotificationOverlay` 改为平面深色底（无大块彩色卡片）、1px 分隔边框、左侧 2px 语义竖线、底部分隔线；标题/描述继续读取主题文本 token 与 `Animation Speed`/opacity。
+- **架构与兼容性**：未改 Minecraft/Forge/Gradle/Java 版本；未新增任何运行时依赖；保留 `HUDManager`、`RenderManager`、`AnimationManager`、JSON 预设格式与所有模块交互；新 HUD 组件及新增 Theme 设置通过原有编解码自动读写；不增加任何战斗修改能力。
 
 ## 4. Spyglass Launcher（`launcher/`）
 
@@ -377,7 +395,7 @@ config/spyglassclient/
 | Launcher 真实安装桌面验证 | 最新 release 中创建 `Spyglass 1.8.9` 实例、点击“安装游戏”：Downloads 页面实时显示 758 个文件下载/校验进度与 SHA 校验通过、最终 100% “安装并校验完成”；Versions 显示“游戏文件已安装”并出现“启动游戏”；磁盘核验：Forge 版本 JSON `1.8.9-forge1.8.9-11.15.1.2318-1.8.9`、14 个 natives 文件、51 个库文件、722 个资产对象、`versions/1.8.9/1.8.9.jar`、`.spyglass-installed` 标记；无账号点击启动显示真实错误 |
 | Launcher 最终验证（2026-12-18 追加） | 前端 `npm run check` 通过：**49 项 Vitest 全部通过**（Logs 9、About 4 等 9 个文件）；Rust `cargo test --locked` **65 passed**；release 构建通过。真实桌面 release 启动进入 Home ONLINE，Logs 读取真实 `launcher.log`/`install.log` 并打开资源管理器定位成功；About 真实元数据与链接显示正常，点击 GitHub 仓库在 Firefox 新标签打开公开仓库。 |
 | Launcher 安装包构建（2026-12-18） | `npm run tauri:build -- --bundles msi` 成功生成 `bundle/msi/Spyglass Launcher_0.1.0_x64_en-US.msi`（5,107,712 B）；`--bundles nsis` 成功生成 `bundle/nsis/Spyglass Launcher_0.1.0_x64-setup.exe`（3,787,833 B）；均未代码签名，Release exe 由 Tauri 打包流程生成并启动验证。SHA-256 校验和已随 GitHub 预发布 `v0.1.0` 上传。 |
-| Client Mod 新视觉模块构建与运行冒烟（2026-12-18） | `gradlew test` **211 项测试全部通过（39 套件、0 失败）**；`gradlew build` 成功生成 `build/libs/SpyglassClient-0.1.0.jar`（973,320 B）；真实 `runClient` 启动 Minecraft 1.8.9 Forge 开发客户端成功，日志显示 `Module system ready with 15 built-in modules`、`Spyglass Client v0.1.0 initialized successfully`、`Config: Loaded preset 'Default'`，随后正常关闭（`Stopping!`、`BUILD SUCCESSFUL`）。未进行新模块在游戏世界内的目视/鼠标交互回归。 || Launcher Versions 真实桌面验证 | 最新 release 实际加载官方目录：Mojang `version_manifest_v2.json` 返回最新正式版 `26.4.1`、936 个版本条目；Forge Maven 解析出 114 个 1.8.9 构建并默认选中 `1.8.9-11.15.1.2318-1.8.9（项目目标）`；桌面输入创建 `Verify Instance` 后真实生成 `%APPDATA%\com.spyglass.launcher\instances\verify-instance` 与 `instances.json`（显示“游戏文件未安装”）；复制生成 `verify-instance-copy`；通过界面二次确认依次删除副本与原实例，最终实例列表为空、目录无残留 |
+| Launcher Versions 真实桌面验证 |最新 release 实际加载官方目录：Mojang `version_manifest_v2.json` 返回最新正式版 `26.4.1`、936 个版本条目；Forge Maven 解析出 114 个 1.8.9 构建并默认选中 `1.8.9-11.15.1.2318-1.8.9（项目目标）`；桌面输入创建 `Verify Instance` 后真实生成 `%APPDATA%\com.spyglass.launcher\instances\verify-instance` 与 `instances.json`（显示“游戏文件未安装”）；复制生成 `verify-instance-copy`；通过界面二次确认依次删除副本与原实例，最终实例列表为空、目录无残留 |
 | Launcher Settings 真实桌面验证 | 实际启动最新 release：General 显示真实默认值；Java 页在全局未发现 Java 时如实提示未检测到；手动输入本机 `D:\javamczb\untitled\toolchain\jdk8u504-b01\bin\java.exe` 后调用 `java_inspect` 真实返回 `Eclipse Temurin 1.8.0_504 · x64 · 兼容 MC 1.8.9`；保存后生成 `%APPDATA%\com.spyglass.launcher\settings.json`（含真实 `javaPath`，无 Token）；关闭并重启启动器后 Java 页仍显示已检测并选中该 Java 8，确认持久化与恢复 |
 | Microsoft 真实授权 | **受阻于 Mojang 应用白名单**：Entra 注册/回调与公共客户端流正常；真实浏览器登录、OAuth 授权码兑换、Xbox Live、XSTS 均成功；`authentication/login_with_xbox` 返回 403 `Invalid app registration`，已确认是 Mojang 的 AppID 白名单门槛（应用级限制，与账号正版与否无关）。尚无 Token 被缓存/保存到凭据管理器。启动器已准确显示原因与官方申请入口 `https://aka.ms/mce-reviewappid`；获批后换用获批 clientId 再验收所有权、档案与真实游戏启动 |
 | Launcher 下载引擎 | **已验证并集成**：10 项 Rust 单元测试通过（本地回环 HTTP 测试服务器，不访问外部网络）；验证了 SHA-1/SHA-256 正确与错误校验、失败不落盘、500 自动重试、路径/URL/哈希拒绝、缓存复用与临时文件清理；已集成到真实安装器和 Downloads 页面并在真实桌面安装中处理 758 个文件 |
@@ -393,8 +411,8 @@ config/spyglassclient/
 - **Launcher 真实游戏启动验收**：Minecraft 1.8.9 + Forge 真实安装、Downloads 页面、JVM 参数构建与进程监控代码已实现；但尚无真实 Microsoft 账号登录，因此尚未实际启动并进入游戏主菜单/世界。完成 Accounts 登录后需验收真实启动、Forge 加载、游戏退出码与进程监控。
 - **Launcher 其余链路**：代码签名、自动更新与远程崩溃上传服务尚未完成（日志导出、搜索、级别过滤、实时跟随、本地 ZIP 导出与异常退出自动本地崩溃归档已实现；没有配置远程接收服务）；Settings 自定义游戏/缓存目录已真实应用，但自定义游戏目录用于启动而非改变现有受管实例存储位置；旧实例若共享缓存没有资产索引会回退实例内资源；新安装的 Forge 内部库由官方安装器下载后再由我们的 SHA-1 二次校验，独立自定义缓存下载队列不进入主下载事件列表；仅支持目标 Forge 1.8.9 构建安装。
 - **Launcher 其他页面**：Logs 与 About 已为真实实现（见 4.1）；Home 的启动按钮在未登录/未安装时会显示真实错误而非伪造成功。
-- **Client Mod 后续功能**：Hit Indicator、Direction HUD、Armor Status、Zoom、Item Physics、First Person Animations、Motion Blur、Scoreboard HUD、Block Overlay、Freelook 已实现并通过 JUnit/启动冒烟；Motion Blur 当前为无着色器的相机转向 roll + 移动 FOV 拉伸响应而非帧缓冲后期模糊；ClickGUI 仍存在少量硬编码局部底色未全部接入 ThemeSystem opacity；仍需游戏内真机目视与交互回归。
-- **Client Mod 真机回归**：本次新增的 Target HUD、通知叠加、HUD 属性面板与 Theme System 未在真实 Minecraft 1.8.9 Forge 窗口内重新做交互/截图验证；HUD 单组件细调面板暂未包含 Crosshair 专用参数与 Target HUD 显示开关控件（这些仍通过 API 与 JSON 配置），全局/单组件重置会恢复其默认值。Theme Module 的 `Opacity` 主要作用于 HUD/通知渲染期，ClickGUI 的硬编码局部底色不逐一重绘，仅应用可用 token 的部分。
+- **Client Mod 后续功能**：Hit Indicator、Direction HUD、Armor Status、Zoom、Item Physics、First Person Animations、Motion Blur、Scoreboard HUD、Block Overlay、Freelook 已实现并通过 JUnit；Hybrid Linear 设计基础、HUD、ClickGUI、HUD Editor 与 Notifications 已改造并通过 JUnit/构建/真实客户端世界加载冒烟；Motion Blur 当前为无着色器的相机转向 roll + 移动 FOV 拉伸响应而非帧缓冲后期模糊；仍需在游戏内对 ClickGUI、HUD Editor 拖动吸附、Notifications 与各 HUD 做逐项目视和鼠标交互回归。
+- **Client Mod 真机回归**：Target HUD、Notifications、Theme System、HUD Editor 的 Crosshair/Target 专用控件以及本次 Hybrid Linear 改造目前通过 JUnit、Gradle 构建与真实客户端世界加载冒烟验证，尚未在真实 Minecraft 窗口中逐项进行目视/鼠标拖动/截图回归。
 - **玩法边界**：不开发自动攻击、自动瞄准、Reach/Velocity 修改、反作弊绕过；当前也没有任何 Mixin 或远程代码执行能力。
 
 ## 7. 相关文档

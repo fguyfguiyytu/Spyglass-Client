@@ -45,7 +45,7 @@ public class ModuleRegistryTest {
         assertFalse(notifications.isEnabled());
         assertFalse(appearance.isEnabled());
         assertEquals(7, notifications.getSettings().size());
-        assertEquals(12, appearance.getSettings().size());
+        assertEquals(14, appearance.getSettings().size());
         assertTrue(sprint instanceof AutoSprintModule);
         assertTrue(fullbright instanceof FullbrightModule);
         assertNotSame(sprint, fullbright);

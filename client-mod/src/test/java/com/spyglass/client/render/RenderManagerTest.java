@@ -15,7 +15,7 @@ public class RenderManagerTest {
         assertNotNull(manager);
         assertSame(manager, RenderManager.getInstance());
         assertSame(RenderManager.INSTANCE, manager);
-        assertEquals(8.0F, RenderManager.DEFAULT_PANEL_RADIUS, 0.0F);
+        assertEquals(1.5F, RenderManager.DEFAULT_PANEL_RADIUS, 0.0F);
     }
 
     @Test

@@ -43,7 +43,13 @@ public final class ThemeModule extends Module {
             1.0D, 0.5D, 1.0D, 0.05D));
     private final NumberSetting cornerRadius = addSetting(new NumberSetting(
             "Corner Radius", "Shared default corner radius for HUD surfaces.",
-            3.0D, 0.0D, 8.0D, 1.0D));
+            1.5D, 0.0D, 8.0D, 0.5D));
+    private final NumberSetting lineWidth = addSetting(new NumberSetting(
+            "Line Width", "Shared stroke width for HUD frames, dividers and editors.",
+            1.0D, 0.5D, 2.0D, 0.25D));
+    private final NumberSetting spacing = addSetting(new NumberSetting(
+            "Spacing", "Shared spacing between HUD rows, labels and control groups.",
+            6.0D, 4.0D, 10.0D, 0.5D));
     private final NumberSetting animationSpeed = addSetting(new NumberSetting(
             "Animation Speed", "Multiplier for ClickGUI, HUD editor and HUD transitions.",
             1.0D, 0.25D, 2.0D, 0.05D));
@@ -81,6 +87,8 @@ public final class ThemeModule extends Module {
                 .styleEditors(styleEditors.getValue().booleanValue())
                 .opacity(opacity.getValue().floatValue())
                 .cornerRadius(cornerRadius.getValue().floatValue())
+                .lineWidth(lineWidth.getValue().floatValue())
+                .spacing(spacing.getValue().floatValue())
                 .animationSpeed(animationSpeed.getValue().floatValue())
                 .build();
         ThemeManager.getInstance().apply(settings);

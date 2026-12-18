@@ -28,7 +28,9 @@
 - Launcher：Logs 增加文件名/实例/路径搜索、当前日志关键词与 ERROR/WARN/INFO 级别过滤、1 秒实时跟随、选中/全部日志 ZIP 导出、异常退出自动本地崩溃归档；Settings 的 `gameDirectory` 真实用于启动 `--gameDir`，`cacheDirectory` 真实用于新安装的资产索引/对象与 Forge 缓存；Forge 安装库全部 clientreq + Forge/launchwrapper/asm 二次 SHA-1 校验；已构建未签名 MSI 与 NSIS 安装包并发布 `v0.1.0` 预发布（含 SHA-256SUMS 与 tag 发布工作流）。
 - Client Mod：新增 Hit Indicator、Direction HUD、Armor Status、Zoom、Item Physics、First Person Animations、Motion Blur、Scoreboard HUD、Block Overlay、Freelook 共 10 个独立模块，内置模块总数 15；HUD 编辑器新增 Crosshair 专用 style/outline/gap/length/thickness/dot 控件与 Target HUD 独立开关；JUnit 211 项通过，Forge 1.8.9 开发客户端真实启动并加载 15 个模块、配置加载成功、正常关闭。
 
-**剩余待办（外部/真机验收）**：真实 Microsoft 交互式登录与进入游戏验收（等待 Mojang AppID 审批）；新增 10 个视觉模块、通知/HUD 编辑器/主题的真实游戏内目视与鼠标交互回归；代码签名、自动更新与远程崩溃报告上传服务（当前仅本地自动归档）。
+- Client Mod Hybrid Linear UI（2026-12-18）：完成 `HybridPalette` 单色调色板、`RenderUtils` 线框/角标/分隔线 API、Theme Line Width/Spacing、HUD 全组件线框化与新增右上 `active_modules`（HUD 10 组件）、ClickGUI 625×390 三栏线框与新版控件/最小化关闭、HUD Editor 选中角标/对齐辅助线/4px 吸附、Notifications 线框化；JUnit 41 套件 **220 项通过**，构建 `SpyglassClient-0.1.0.jar`（984,314 B），真实 `runClient` 加载世界中 HUD 渲染无异常；ClickGUI/HUD Editor/通知等新 UI 的真机目视与鼠标交互回归待完成。
+
+**剩余待办（外部/真机验收）**：真实 Microsoft 交互式登录与进入游戏验收（等待 Mojang AppID 审批）；Hybrid Linear 新 UI 与 10 个视觉模块的游戏内逐项目视/鼠标交互回归；代码签名、自动更新与远程崩溃报告上传服务（当前仅本地自动归档）。
 
 ## 后续阶段（统一规划）
 

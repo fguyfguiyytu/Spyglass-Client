@@ -40,7 +40,7 @@ public class HudLayoutTest {
         components.put("crosshair", new CrosshairHud());
 
         Map<String, float[]> representativeSizes = new LinkedHashMap<String, float[]>();
-        representativeSizes.put("fps", new float[]{56, 18});
+        representativeSizes.put("fps", new float[]{87, 28});
         representativeSizes.put("cps", new float[]{74, 18});
         representativeSizes.put("ping", new float[]{64, 18});
         representativeSizes.put("coordinates", new float[]{149, 18});
@@ -100,8 +100,8 @@ public class HudLayoutTest {
     @Test
     public void redesignedBuiltinsMeasureWithoutOpenGlUsingBundledSansSerifMetrics() {
         HUDContext editContext = new HUDContext(427, 240, 2, null, new ClickTracker(), true, 1.0F / 60.0F);
-        assertEquals(56, new FpsHud().getWidth(editContext));
-        assertEquals(18, new FpsHud().getHeight(editContext));
+        assertEquals(87, new FpsHud().getWidth(editContext));
+        assertEquals(28, new FpsHud().getHeight(editContext));
         assertEquals(74, new CpsHud().getWidth(editContext));
         assertEquals(18, new CpsHud().getHeight(editContext));
         assertEquals(64, new PingHud().getWidth(editContext));

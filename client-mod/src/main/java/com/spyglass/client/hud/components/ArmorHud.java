@@ -70,7 +70,7 @@ public final class ArmorHud extends HUDComponent {
         }
         float width = getWidth(context);
         float height = contentHeight();
-        drawSurface(width, height, 4.0F);
+        drawSurface(width, height, HudStyle.CORNER_RADIUS);
 
         RenderManager renderer = RenderManager.getInstance();
         RenderColor normalBar = getAccentColor();
@@ -84,17 +84,16 @@ public final class ArmorHud extends HUDComponent {
             if (entry.stack != null) {
                 RenderUtils.drawItemIcon(entry.stack, iconX, PADDING_Y, ICON_SIZE);
             } else {
-                renderer.drawRoundedRect(iconX, PADDING_Y, ICON_SIZE, ICON_SIZE, 2.5F,
-                        fade(RenderColor.rgba(255, 255, 255, 14)), 6);
+                renderer.drawRect(iconX, PADDING_Y, ICON_SIZE, ICON_SIZE, fade(RenderColor.rgba(16, 17, 20, 120)));
+                renderer.drawOutline(iconX, PADDING_Y, ICON_SIZE, ICON_SIZE, fade(HudStyle.DIVIDER), HudStyle.stroke());
                 String glyph = entry.placeholder;
                 float gw = UiFont.BODY_STRONG.width(glyph, 8.0F);
                 float gh = UiFont.BODY_STRONG.getLineHeight(8.0F);
                 UiFont.BODY_STRONG.draw(glyph, iconX + (ICON_SIZE - gw) * 0.5F,
-                        PADDING_Y + (ICON_SIZE - gh) * 0.5F, 8.0F, fade(HudStyle.TEXT_MUTED));
+                        PADDING_Y + (ICON_SIZE - gh) * 0.5F, 8.0F, fade(HudStyle.TEXT_SECONDARY));
             }
 
-            renderer.drawRoundedRect(barX, barY, BAR_WIDTH, BAR_HEIGHT, BAR_HEIGHT * 0.5F,
-                    fade(HudStyle.TRACK), 6);
+            renderer.drawRect(barX, barY, BAR_WIDTH, BAR_HEIGHT, fade(HudStyle.DIVIDER));
             RenderColor emphasis;
             String percentText;
             if (entry.percent < 0) {
@@ -106,13 +105,13 @@ public final class ArmorHud extends HUDComponent {
                 percentText = entry.percent + "%";
                 float fillWidth = BAR_WIDTH * entry.percent / 100.0F;
                 if (fillWidth > 0.0F) {
-                    renderer.drawRoundedRect(barX, barY, fillWidth, BAR_HEIGHT, BAR_HEIGHT * 0.5F, emphasis, 6);
+                    renderer.drawRect(barX, barY, fillWidth, BAR_HEIGHT, emphasis);
                 }
             }
             float textWidth = UiFont.BODY.width(percentText, PERCENT_SIZE);
             RenderColor textTint = entry.percent < 0 || entry.percent > 50
                     ? HudStyle.TEXT_SECONDARY : entry.percent > 25 ? HudStyle.STATUS_WARN : HudStyle.STATUS_DANGER;
-            UiFont.BODY.draw(percentText, cellX + (CELL_WIDTH - textWidth) * 0.5F, percentY, PERCENT_SIZE,
+            drawText(UiFont.BODY, percentText, cellX + (CELL_WIDTH - textWidth) * 0.5F, percentY, PERCENT_SIZE,
                     fade(textTint));
         }
     }

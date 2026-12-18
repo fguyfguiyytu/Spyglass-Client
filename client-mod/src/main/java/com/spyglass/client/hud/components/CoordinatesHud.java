@@ -4,6 +4,7 @@ import com.spyglass.client.hud.HUDComponent;
 import com.spyglass.client.hud.HUDContext;
 import com.spyglass.client.hud.HudStyle;
 import com.spyglass.client.render.RenderColor;
+import com.spyglass.client.render.RenderManager;
 import com.spyglass.client.render.font.UiFont;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
@@ -28,7 +29,7 @@ public final class CoordinatesHud extends HUDComponent {
     private float columnWidth;
 
     public CoordinatesHud() {
-        super(ID, "Coordinates", "Player XYZ coordinates and horizontal facing direction.", 0.015F, 0.125F);
+        super(ID, "Coordinates", "Player XYZ coordinates and horizontal facing direction.", 0.015F, 0.17F);
     }
 
     @Override
@@ -51,29 +52,29 @@ public final class CoordinatesHud extends HUDComponent {
         float width = getWidth(context);
         float height = HudStyle.PILL_HEIGHT;
         drawSurface(width, height);
-
+        RenderManager renderer = RenderManager.getInstance();
         RenderColor accent = getAccentColor();
         RenderColor primary = fade(HudStyle.TEXT_PRIMARY);
-        RenderColor secondary = fade(HudStyle.TEXT_SECONDARY);
-        RenderColor muted = fade(HudStyle.TEXT_MUTED);
+        RenderColor muted = fade(HudStyle.DIVIDER);
         float labelY = (height - UiFont.BODY_STRONG.getLineHeight(LABEL_SIZE)) * 0.5F + 0.2F;
         float valueY = (height - UiFont.BODY_STRONG.getLineHeight(VALUE_SIZE)) * 0.5F;
         float directionY = (height - UiFont.BODY_STRONG.getLineHeight(DIRECTION_SIZE)) * 0.5F + 0.1F;
-
         float x = HudStyle.PADDING_X;
         x += drawText(UiFont.BODY_STRONG, "XYZ", x, labelY, LABEL_SIZE, accent) + LABEL_GAP;
         for (int index = 0; index < 3; index++) {
-            float valueW = columns[index];
-            drawText(UiFont.BODY_STRONG, parts[index], x + columnWidth - valueW, valueY, VALUE_SIZE, primary);
-            x += columnWidth + COLUMN_GAP;
+            drawText(UiFont.BODY_STRONG, parts[index], x + columnWidth - columns[index], valueY, VALUE_SIZE, primary);
+            x += columnWidth;
+            if (index < 2) {
+                renderer.drawLine(x + COLUMN_GAP + PIPE_GAP, 4.0F, x + COLUMN_GAP + PIPE_GAP, height - 4.0F,
+                        muted, HudStyle.stroke());
+                x += COLUMN_GAP + PIPE_GAP * 2.0F;
+            } else {
+                x += COLUMN_GAP;
+            }
         }
-        x = drawSeparator(x - COLUMN_GAP + PIPE_GAP, height, muted);
-        drawText(UiFont.BODY_STRONG, parts[3], x + PIPE_GAP, directionY, DIRECTION_SIZE, accent);
-    }
-
-    private float drawSeparator(float x, float height, RenderColor muted) {
-        float top = (height - UiFont.BODY.getLineHeight(LABEL_SIZE)) * 0.5F + 0.2F;
-        return x + drawText(UiFont.BODY, "|", x, top, LABEL_SIZE, muted);
+        renderer.drawLine(x + PIPE_GAP, 4.0F, x + PIPE_GAP, height - 4.0F, muted, HudStyle.stroke());
+        drawText(UiFont.BODY_STRONG, parts[3], x + PIPE_GAP * 2.0F + directionWidth * 0.05F - directionWidth * 0.05F,
+                directionY, DIRECTION_SIZE, accent);
     }
 
     private void capture() {
@@ -92,26 +93,18 @@ public final class CoordinatesHud extends HUDComponent {
         }
         columnWidth = Math.max(UiFont.BODY_STRONG.width("-9999", VALUE_SIZE), UiFont.BODY_STRONG.width("9999", VALUE_SIZE));
         for (int index = 0; index < 3; index++) {
-            float width = UiFont.BODY_STRONG.width(parts[index], VALUE_SIZE);
-            columns[index] = width;
-            if (width > columnWidth) {
-                columnWidth = width;
+            columns[index] = UiFont.BODY_STRONG.width(parts[index], VALUE_SIZE);
+            if (columns[index] > columnWidth) {
+                columnWidth = columns[index];
             }
         }
         directionWidth = UiFont.BODY_STRONG.width(parts[3], DIRECTION_SIZE);
     }
 
-    /**
-     * Formats a world coordinate as the block coordinate containing it.
-     */
     static String formatCoordinate(double value) {
         return Long.toString((long) Math.floor(value));
     }
 
-    /**
-     * Maps Minecraft yaw (0 = south, 90 = west, 180 = north, -90 = east)
-     * to a compact eight-point compass code.
-     */
     static String formatDirection(float yaw) {
         float normalised = ((yaw % 360.0F) + 360.0F) % 360.0F;
         int index = ((int) Math.floor((normalised + 22.5F) / 45.0F)) & 7;

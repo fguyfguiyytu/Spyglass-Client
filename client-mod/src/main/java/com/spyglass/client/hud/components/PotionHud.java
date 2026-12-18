@@ -43,7 +43,7 @@ public final class PotionHud extends HUDComponent {
     private static final String EMPTY_PREVIEW = "No active effects";
 
     public PotionHud() {
-        super(ID, "Potion HUD", "Active potion effects, levels and remaining duration.", 0.985F, 0.18F);
+        super(ID, "Potion HUD", "Active potion effects, levels and remaining duration.", 0.015F, 0.68F);
     }
 
     @Override
@@ -80,29 +80,33 @@ public final class PotionHud extends HUDComponent {
             if (!context.isEditMode()) {
                 return;
             }
-            drawSurface(EDIT_PREVIEW_WIDTH, EDIT_PREVIEW_HEIGHT, 4.0F);
+            drawSurface(EDIT_PREVIEW_WIDTH, EDIT_PREVIEW_HEIGHT, HudStyle.CORNER_RADIUS);
             float size = 8.6F;
             float textY = (EDIT_PREVIEW_HEIGHT - UiFont.BODY.getLineHeight(size)) * 0.5F;
-            drawText(UiFont.BODY, EMPTY_PREVIEW, PADDING_X, textY, size, fade(HudStyle.TEXT_MUTED));
+            drawText(UiFont.BODY, EMPTY_PREVIEW, PADDING_X, textY, size, fade(HudStyle.TEXT_SECONDARY));
             return;
         }
         float width = getWidth(context);
         float height = PADDING_Y * 2.0F + entries.size() * ROW_HEIGHT;
-        drawSurface(width, height, 4.0F);
+        drawSurface(width, height, HudStyle.CORNER_RADIUS);
 
         RenderManager renderer = RenderManager.getInstance();
         RenderColor accent = getAccentColor();
         RenderColor nameColor = fade(HudStyle.TEXT_PRIMARY);
         RenderColor levelColor = accent;
         RenderColor timeColor = fade(HudStyle.TEXT_SECONDARY);
+        RenderColor divider = fade(HudStyle.DIVIDER);
         float nameHeight = UiFont.BODY.getLineHeight(NAME_SIZE);
         float levelHeight = UiFont.BODY_STRONG.getLineHeight(LEVEL_SIZE);
         float timeHeight = UiFont.BODY.getLineHeight(TIME_SIZE);
         for (int index = 0; index < entries.size(); index++) {
             Entry entry = entries.get(index);
             float rowY = PADDING_Y + index * ROW_HEIGHT;
-            float dotY = rowY + (ROW_HEIGHT - DOT_SIZE) * 0.5F;
-            renderer.drawRoundedRect(PADDING_X, dotY, DOT_SIZE, DOT_SIZE, DOT_SIZE * 0.5F, accent, 5);
+            renderer.drawLine(PADDING_X, rowY + 2.0F, PADDING_X, rowY + ROW_HEIGHT - 2.0F, accent, 1.6F);
+            if (index > 0) {
+                renderer.drawLine(PADDING_X + DOT_SIZE + DOT_GAP, rowY - 0.5F, width - PADDING_X, rowY - 0.5F,
+                        divider, 0.75F);
+            }
             float x = PADDING_X + DOT_SIZE + DOT_GAP;
             float nameY = rowY + (ROW_HEIGHT - nameHeight) * 0.5F;
             drawText(UiFont.BODY, entry.displayName(), x, nameY, NAME_SIZE, nameColor);

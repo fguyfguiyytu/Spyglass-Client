@@ -5,6 +5,7 @@ import com.spyglass.client.hud.HUDComponent;
 import com.spyglass.client.hud.HUDContext;
 import com.spyglass.client.hud.HudStyle;
 import com.spyglass.client.render.RenderColor;
+import com.spyglass.client.render.RenderManager;
 import com.spyglass.client.render.font.UiFont;
 
 /**
@@ -16,7 +17,7 @@ public final class CpsHud extends HUDComponent {
     private static final float SEP_GAP = 4.0F;
 
     public CpsHud() {
-        super(ID, "CPS", "Left and right mouse clicks per second.", 0.50F, 0.018F);
+        super(ID, "CPS", "Left and right mouse clicks per second.", 0.985F, 0.47F);
     }
 
     @Override
@@ -25,11 +26,11 @@ public final class CpsHud extends HUDComponent {
         String left = Integer.toString(Math.max(0, clicks.getLeftCps()));
         String right = Integer.toString(Math.max(0, clicks.getRightCps()));
         float content = HudStyle.PADDING_X * 2.0F
-                + UiFont.BODY_STRONG.width(left, HudStyle.FONT_VALUE)
-                + SEP_GAP + UiFont.BODY.width("|", HudStyle.FONT_LABEL) + SEP_GAP
-                + UiFont.BODY_STRONG.width(right, HudStyle.FONT_VALUE)
+                + UiFont.BODY.width("CPS", HudStyle.FONT_LABEL)
                 + HudStyle.GAP
-                + UiFont.BODY.width("CPS", HudStyle.FONT_LABEL);
+                + UiFont.BODY_STRONG.width(left, HudStyle.FONT_VALUE)
+                + SEP_GAP * 2.0F + 4.0F
+                + UiFont.BODY_STRONG.width(right, HudStyle.FONT_VALUE);
         return Math.max((int) MIN_WIDTH, (int) Math.ceil(content));
     }
 
@@ -46,19 +47,17 @@ public final class CpsHud extends HUDComponent {
         float width = getWidth(context);
         float height = HudStyle.PILL_HEIGHT;
         drawSurface(width, height);
-
+        RenderColor primary = fade(HudStyle.TEXT_PRIMARY);
+        RenderColor secondary = fade(HudStyle.TEXT_SECONDARY);
+        RenderColor accent = getAccentColor();
+        RenderManager renderer = RenderManager.getInstance();
         float valueY = (height - UiFont.BODY_STRONG.getLineHeight(HudStyle.FONT_VALUE)) * 0.5F;
         float labelY = (height - UiFont.BODY.getLineHeight(HudStyle.FONT_LABEL)) * 0.5F + 0.3F;
-        RenderColor primary = fade(HudStyle.TEXT_PRIMARY);
-        RenderColor muted = fade(HudStyle.TEXT_MUTED);
-        RenderColor label = fade(HudStyle.TEXT_SECONDARY);
-
         float x = HudStyle.PADDING_X;
-        x += drawText(UiFont.BODY_STRONG, left, x, valueY, HudStyle.FONT_VALUE, primary);
-        x += SEP_GAP;
-        x += drawText(UiFont.BODY, "|", x, labelY, HudStyle.FONT_LABEL, muted);
-        x += SEP_GAP;
-        x += drawText(UiFont.BODY_STRONG, right, x, valueY, HudStyle.FONT_VALUE, primary);
-        drawText(UiFont.BODY, "CPS", x + HudStyle.GAP, labelY, HudStyle.FONT_LABEL, label);
+        x += drawText(UiFont.BODY, "CPS", x, labelY, HudStyle.FONT_LABEL, secondary) + HudStyle.GAP;
+        x += drawText(UiFont.BODY_STRONG, left, x, valueY, HudStyle.FONT_VALUE, primary) + SEP_GAP;
+        renderer.drawLine(x, 4.0F, x, height - 4.0F, fade(HudStyle.DIVIDER), HudStyle.stroke());
+        x += SEP_GAP + 4.0F;
+        drawText(UiFont.BODY_STRONG, right, x, valueY, HudStyle.FONT_VALUE, accent);
     }
 }

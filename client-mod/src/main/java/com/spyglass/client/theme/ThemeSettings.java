@@ -10,6 +10,10 @@ public final class ThemeSettings {
     public static final float MAX_OPACITY = 1.0F;
     public static final float MIN_RADIUS = 0.0F;
     public static final float MAX_RADIUS = 8.0F;
+    public static final float MIN_LINE_WIDTH = 0.5F;
+    public static final float MAX_LINE_WIDTH = 2.0F;
+    public static final float MIN_SPACING = 4.0F;
+    public static final float MAX_SPACING = 10.0F;
     public static final float MIN_ANIMATION_SPEED = 0.25F;
     public static final float MAX_ANIMATION_SPEED = 2.0F;
 
@@ -24,6 +28,8 @@ public final class ThemeSettings {
     private final boolean styleEditors;
     private final float opacity;
     private final float cornerRadius;
+    private final float lineWidth;
+    private final float spacing;
     private final float animationSpeed;
 
     private ThemeSettings(Builder builder) {
@@ -38,6 +44,8 @@ public final class ThemeSettings {
         this.styleEditors = builder.styleEditors;
         this.opacity = requireRange(builder.opacity, MIN_OPACITY, MAX_OPACITY, "opacity");
         this.cornerRadius = requireRange(builder.cornerRadius, MIN_RADIUS, MAX_RADIUS, "cornerRadius");
+        this.lineWidth = requireRange(builder.lineWidth, MIN_LINE_WIDTH, MAX_LINE_WIDTH, "lineWidth");
+        this.spacing = requireRange(builder.spacing, MIN_SPACING, MAX_SPACING, "spacing");
         this.animationSpeed = requireRange(builder.animationSpeed, MIN_ANIMATION_SPEED, MAX_ANIMATION_SPEED, "animationSpeed");
     }
 
@@ -74,6 +82,8 @@ public final class ThemeSettings {
     public boolean isStyleEditors() { return styleEditors; }
     public float getOpacity() { return opacity; }
     public float getCornerRadius() { return cornerRadius; }
+    public float getLineWidth() { return lineWidth; }
+    public float getSpacing() { return spacing; }
     public float getAnimationSpeed() { return animationSpeed; }
 
     public static final class Builder {
@@ -87,7 +97,9 @@ public final class ThemeSettings {
         private boolean styleNotifications = true;
         private boolean styleEditors = true;
         private float opacity = 1.0F;
-        private float cornerRadius = 3.0F;
+        private float cornerRadius = 1.5F;
+        private float lineWidth = 1.0F;
+        private float spacing = 6.0F;
         private float animationSpeed = 1.0F;
 
         public Builder preset(ThemePreset preset) { this.preset = preset; return this; }
@@ -101,6 +113,8 @@ public final class ThemeSettings {
         public Builder styleEditors(boolean value) { this.styleEditors = value; return this; }
         public Builder opacity(float value) { this.opacity = value; return this; }
         public Builder cornerRadius(float value) { this.cornerRadius = value; return this; }
+        public Builder lineWidth(float value) { this.lineWidth = value; return this; }
+        public Builder spacing(float value) { this.spacing = value; return this; }
         public Builder animationSpeed(float value) { this.animationSpeed = value; return this; }
 
         public ThemeSettings build() {

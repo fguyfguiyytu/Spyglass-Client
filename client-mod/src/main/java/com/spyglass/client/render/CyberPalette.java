@@ -1,43 +1,40 @@
 package com.spyglass.client.render;
 
 /**
- * Single source of truth for Spyglass Client's cyber-tech colour language.
- *
- * <p>Deep navy surfaces keep overlays readable without hiding the game, while
- * cyan and magenta are reserved for focus, state and glow. Rendering code
- * should derive UI colours from these tokens instead of introducing separate
- * hard-coded palettes.</p>
+ * Shared render-time palette. Defaults follow the Hybrid Linear monochrome
+ * language (background #101114, panel #1B1D21, divider #353940, accent
+ * #8CA8C8) while keeping legacy token names for backwards compatibility.
  */
 public final class CyberPalette {
-    public static final RenderColor DEFAULT_CANVAS = RenderColor.rgb(4, 8, 18);
-    public static final RenderColor DEFAULT_PANEL = RenderColor.rgba(8, 16, 32, 232);
-    public static final RenderColor DEFAULT_PANEL_ELEVATED = RenderColor.rgb(13, 24, 47);
-    public static final RenderColor DEFAULT_PANEL_BORDER = RenderColor.rgba(0, 229, 255, 148);
-    public static final RenderColor DEFAULT_PANEL_GLOW = RenderColor.rgba(0, 229, 255, 38);
-    public static final RenderColor DEFAULT_CYAN = RenderColor.rgb(0, 229, 255);
-    public static final RenderColor DEFAULT_VIOLET = RenderColor.rgb(139, 92, 246);
-    public static final RenderColor DEFAULT_TEXT_PRIMARY = RenderColor.rgb(230, 247, 255);
-    public static final RenderColor DEFAULT_TEXT_SECONDARY = RenderColor.rgb(140, 166, 204);
-    public static final RenderColor DEFAULT_TEXT_DIM = RenderColor.rgb(87, 108, 145);
+    public static final RenderColor DEFAULT_CANVAS = HybridPalette.BACKGROUND;
+    public static final RenderColor DEFAULT_PANEL = RenderColor.rgba(27, 29, 33, 246);
+    public static final RenderColor DEFAULT_PANEL_ELEVATED = HybridPalette.PANEL;
+    public static final RenderColor DEFAULT_PANEL_BORDER = HybridPalette.DIVIDER;
+    public static final RenderColor DEFAULT_PANEL_GLOW = HybridPalette.rgba(HybridPalette.ACCENT, 0);
+    public static final RenderColor DEFAULT_CYAN = HybridPalette.ACCENT;
+    public static final RenderColor DEFAULT_VIOLET = RenderColor.rgb(120, 133, 150);
+    public static final RenderColor DEFAULT_TEXT_PRIMARY = HybridPalette.TEXT_PRIMARY;
+    public static final RenderColor DEFAULT_TEXT_SECONDARY = HybridPalette.TEXT_SECONDARY;
+    public static final RenderColor DEFAULT_TEXT_DIM = RenderColor.rgb(112, 117, 126);
 
-    /** Render-time theme tokens; defaults match the original CyberPalette. */
+    /** Render-time theme tokens; defaults follow Hybrid Linear. */
     public static RenderColor CANVAS = DEFAULT_CANVAS;
     public static RenderColor PANEL = DEFAULT_PANEL;
     public static RenderColor PANEL_ELEVATED = DEFAULT_PANEL_ELEVATED;
     public static RenderColor PANEL_BORDER = DEFAULT_PANEL_BORDER;
     public static RenderColor PANEL_GLOW = DEFAULT_PANEL_GLOW;
     public static RenderColor CYAN = DEFAULT_CYAN;
-    public static final RenderColor ELECTRIC_BLUE = RenderColor.rgb(47, 128, 255);
+    public static final RenderColor ELECTRIC_BLUE = RenderColor.rgb(120, 145, 174);
     public static RenderColor VIOLET = DEFAULT_VIOLET;
-    public static final RenderColor MAGENTA = RenderColor.rgb(255, 43, 214);
-    public static final RenderColor SUCCESS = RenderColor.rgb(57, 255, 136);
-    public static final RenderColor WARNING = RenderColor.rgb(255, 184, 51);
-    public static final RenderColor DANGER = RenderColor.rgb(255, 64, 105);
+    public static final RenderColor MAGENTA = RenderColor.rgb(108, 121, 138);
+    public static final RenderColor SUCCESS = RenderColor.rgb(108, 168, 140);
+    public static final RenderColor WARNING = HybridPalette.rgb(205, 168, 112);
+    public static final RenderColor DANGER = RenderColor.rgb(200, 112, 118);
     public static RenderColor TEXT_PRIMARY = DEFAULT_TEXT_PRIMARY;
     public static RenderColor TEXT_SECONDARY = DEFAULT_TEXT_SECONDARY;
     public static RenderColor TEXT_DIM = DEFAULT_TEXT_DIM;
     public static RenderColor GLOW_CYAN = DEFAULT_PANEL_GLOW;
-    public static final RenderColor GLOW_MAGENTA = RenderColor.rgba(255, 43, 214, 38);
+    public static final RenderColor GLOW_MAGENTA = RenderColor.rgba(108, 121, 138, 0);
 
     private CyberPalette() {
     }
@@ -64,11 +61,12 @@ public final class CyberPalette {
         VIOLET = RenderColor.rgb(secondary.getRed(), secondary.getGreen(), secondary.getBlue());
         CANVAS = RenderColor.rgb(background.getRed(), background.getGreen(), background.getBlue());
         RenderColor panel = RenderColor.lerp(background, text, 0.025F);
-        PANEL = RenderColor.rgba(panel.getRed(), panel.getGreen(), panel.getBlue(), 232);
-        RenderColor elevated = RenderColor.lerp(background, text, 0.08F);
+        PANEL = RenderColor.rgba(panel.getRed(), panel.getGreen(), panel.getBlue(), 246);
+        RenderColor elevated = RenderColor.lerp(background, text, 0.055F);
         PANEL_ELEVATED = RenderColor.rgb(elevated.getRed(), elevated.getGreen(), elevated.getBlue());
-        PANEL_BORDER = RenderColor.rgba(primary.getRed(), primary.getGreen(), primary.getBlue(), 148);
-        PANEL_GLOW = RenderColor.rgba(primary.getRed(), primary.getGreen(), primary.getBlue(), 38);
+        RenderColor divider = RenderColor.lerp(background, text, 0.145F);
+        PANEL_BORDER = RenderColor.rgb(divider.getRed(), divider.getGreen(), divider.getBlue());
+        PANEL_GLOW = RenderColor.rgba(primary.getRed(), primary.getGreen(), primary.getBlue(), 0);
         GLOW_CYAN = PANEL_GLOW;
         TEXT_PRIMARY = RenderColor.rgb(text.getRed(), text.getGreen(), text.getBlue());
         RenderColor secondaryText = RenderColor.lerp(text, secondary, 0.55F);

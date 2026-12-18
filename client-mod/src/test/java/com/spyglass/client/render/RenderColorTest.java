@@ -98,9 +98,9 @@ public class RenderColorTest {
         RenderColor cyan = CyberPalette.CYAN;
         RenderColor magenta = CyberPalette.MAGENTA;
         RenderColor midpoint = RenderColor.lerp(cyan, magenta, 0.5F);
-        assertEquals(128, midpoint.getRed());
-        assertEquals(136, midpoint.getGreen());
-        assertEquals(235, midpoint.getBlue());
+        assertEquals(124, midpoint.getRed());
+        assertEquals(145, midpoint.getGreen());
+        assertEquals(169, midpoint.getBlue());
         assertEquals(255, midpoint.getAlpha());
         assertThrows(NullPointerException.class, () -> RenderColor.lerp(null, white, 0.5F));
         assertThrows(NullPointerException.class, () -> black.lerp(null, 0.5F));

@@ -236,6 +236,166 @@ public final class RenderUtils {
     }
 
     /**
+     * Draws a straight line with square ends. The line is rendered as a
+     * two-triangle quad so thickness is supported without legacy line-width
+     * state leaks. GL state is guarded and restored like all other helpers.
+     */
+    public static void drawLine(float x1, float y1, float x2, float y2, RenderColor color, float thickness) {
+        Objects.requireNonNull(color, "Colour must not be null");
+        requireFinite(x1, "x1");
+        requireFinite(y1, "y1");
+        requireFinite(x2, "x2");
+        requireFinite(y2, "y2");
+        requireFinite(thickness, "thickness");
+        if (thickness < 0.0F) {
+            throw new IllegalArgumentException("Line thickness must not be negative");
+        }
+        if (thickness == 0.0F || color.getAlpha() == 0) {
+            return;
+        }
+        float dx = x2 - x1;
+        float dy = y2 - y1;
+        float length = (float) Math.sqrt(dx * dx + dy * dy);
+        if (length <= 0.00001F) {
+            return;
+        }
+        float half = thickness * 0.5F;
+        float nx = -dy / length * half;
+        float ny = dx / length * half;
+        RenderStateGuard guard = acquireGuard();
+        try {
+            guard.prepareColoredGeometry();
+            WorldRenderer renderer = beginGeometry(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
+            vertex(renderer, x1 + nx, y1 + ny, color);
+            vertex(renderer, x1 - nx, y1 - ny, color);
+            vertex(renderer, x2 - nx, y2 - ny, color);
+            vertex(renderer, x2 + nx, y2 + ny, color);
+            flushGeometry();
+        } finally {
+            releaseGuard(guard);
+        }
+    }
+
+    /**
+     * Draws a sharp rectangular 1px outline.
+     */
+    public static void drawOutline(float x, float y, float width, float height, RenderColor color) {
+        drawOutline(x, y, width, height, color, 1.0F);
+    }
+
+    /**
+     * Draws a sharp rectangular outline using four axis-aligned line quads.
+     */
+    public static void drawOutline(float x, float y, float width, float height, RenderColor color, float thickness) {
+        Objects.requireNonNull(color, "Colour must not be null");
+        validateRectangle(x, y, width, height);
+        requireFinite(thickness, "thickness");
+        if (thickness < 0.0F) {
+            throw new IllegalArgumentException("Outline thickness must not be negative");
+        }
+        if (width == 0.0F || height == 0.0F || thickness == 0.0F || color.getAlpha() == 0) {
+            return;
+        }
+        RenderStateGuard guard = acquireGuard();
+        try {
+            guard.prepareColoredGeometry();
+            float t = Math.min(thickness, Math.min(width, height) * 0.5F);
+            rawFillRect(x, y, width, t, color);
+            rawFillRect(x, y + height - t, width, t, color);
+            rawFillRect(x, y + t, t, Math.max(0.0F, height - t * 2.0F), color);
+            rawFillRect(x + width - t, y + t, t, Math.max(0.0F, height - t * 2.0F), color);
+        } finally {
+            releaseGuard(guard);
+        }
+    }
+
+    /**
+     * Draws four L-shaped corner brackets (Corner Brackets token) at the
+     * corners of the supplied rectangle. Arm length is clamped to fit.
+     */
+    public static void drawCornerFrame(float x, float y, float width, float height, float size, RenderColor color) {
+        drawCornerFrame(x, y, width, height, size, color, 2.0F);
+    }
+
+    public static void drawCornerFrame(float x, float y, float width, float height, float size, RenderColor color, float thickness) {
+        Objects.requireNonNull(color, "Colour must not be null");
+        validateRectangle(x, y, width, height);
+        requireFinite(size, "size");
+        requireFinite(thickness, "thickness");
+        if (size < 0.0F || thickness < 0.0F) {
+            throw new IllegalArgumentException("Corner size and thickness must not be negative");
+        }
+        if (width == 0.0F || height == 0.0F || size == 0.0F || thickness == 0.0F || color.getAlpha() == 0) {
+            return;
+        }
+        float arm = Math.min(size, Math.min(width, height) * 0.5F);
+        if (arm <= 0.0F) {
+            return;
+        }
+        RenderStateGuard guard = acquireGuard();
+        try {
+            guard.prepareColoredGeometry();
+            float t = Math.min(thickness, arm);
+            rawFillRect(x, y, arm, t, color);
+            rawFillRect(x, y, t, arm, color);
+            rawFillRect(x + width - arm, y, arm, t, color);
+            rawFillRect(x + width - t, y, t, arm, color);
+            rawFillRect(x, y + height - t, arm, t, color);
+            rawFillRect(x, y + height - arm, t, arm, color);
+            rawFillRect(x + width - arm, y + height - t, arm, t, color);
+            rawFillRect(x + width - t, y + height - arm, t, arm, color);
+        } finally {
+            releaseGuard(guard);
+        }
+    }
+
+    /**
+     * Draws a horizontal one-pixel divider line.
+     */
+    public static void drawDivider(float x, float y, float length, RenderColor color) {
+        Objects.requireNonNull(color, "Colour must not be null");
+        requireFinite(x, "x");
+        requireFinite(y, "y");
+        requireFinite(length, "length");
+        if (length < 0.0F) {
+            throw new IllegalArgumentException("Divider length must not be negative");
+        }
+        if (length == 0.0F || color.getAlpha() == 0) {
+            return;
+        }
+        RenderStateGuard guard = acquireGuard();
+        try {
+            guard.prepareColoredGeometry();
+            rawFillRect(x, y, length, 1.0F, color);
+        } finally {
+            releaseGuard(guard);
+        }
+    }
+
+    /**
+     * Draws a vertical one-pixel divider line.
+     */
+    public static void drawVerticalDivider(float x, float y, float length, RenderColor color) {
+        Objects.requireNonNull(color, "Colour must not be null");
+        requireFinite(x, "x");
+        requireFinite(y, "y");
+        requireFinite(length, "length");
+        if (length < 0.0F) {
+            throw new IllegalArgumentException("Divider length must not be negative");
+        }
+        if (length == 0.0F || color.getAlpha() == 0) {
+            return;
+        }
+        RenderStateGuard guard = acquireGuard();
+        try {
+            guard.prepareColoredGeometry();
+            rawFillRect(x, y, 1.0F, length, color);
+        } finally {
+            releaseGuard(guard);
+        }
+    }
+
+    /**
      * Draws a vertical linear gradient from {@code top} to {@code bottom}.
      * Per-vertex RGBA colours are interpolated by the GPU.
      */

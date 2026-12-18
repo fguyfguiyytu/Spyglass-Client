@@ -59,6 +59,7 @@ public final class HudEditorScreen extends GuiScreen {
     private float dragOffsetY;
     private float pointerX;
     private float pointerY;
+    private HudAlignment.Result snapGuide;
 
     private float resetButtonX;
     private float visibilityButtonX;
@@ -200,6 +201,7 @@ public final class HudEditorScreen extends GuiScreen {
         hudManager.renderForEditor(context, dragging, boxes, rightInset);
         try (RenderUtils.RenderBatch ignored = RenderUtils.beginBatch()) {
             drawBoundaries(mouseX, mouseY);
+            drawAlignmentGuides();
             drawPropertiesPanel();
             drawToolbar();
         }
@@ -234,20 +236,16 @@ public final class HudEditorScreen extends GuiScreen {
             float bw = box.getWidth() + pad * 2.0F;
             float bh = box.getHeight() + pad * 2.0F;
             if (select > 0.01F || drag > 0.01F) {
-                float fillStrength = select * 0.085F + drag * 0.070F;
-                renderer.drawRoundedRect(bx, by, bw, bh, 4.0F,
-                        accent.multiplyAlpha(clamp(fillStrength * frameOpacity, 0.0F, 1.0F)), 6);
-                renderer.drawRoundedOutline(bx, by, bw, bh, 4.0F, 1.15F + drag * 0.28F,
-                        accent.multiplyAlpha(clamp((select * 0.88F + drag * 0.12F) * frameOpacity, 0.0F, 1.0F)), 6);
+                RenderColor border = accent.multiplyAlpha(clamp((0.68F + 0.30F * drag) * frameOpacity * select, 0.0F, 1.0F));
+                renderer.drawOutline(bx, by, bw, bh, border, HudStyle.stroke());
+                float cornerAlpha = clamp((select * 0.95F + drag * 0.05F) * frameOpacity, 0.0F, 1.0F);
+                renderer.drawCornerFrame(bx - 1.0F, by - 1.0F, bw + 2.0F, bh + 2.0F, 6.0F,
+                        accent.multiplyAlpha(cornerAlpha), HudStyle.stroke() + 0.8F);
             } else if (hover > 0.01F) {
-                renderer.drawRoundedOutline(bx, by, bw, bh, 4.0F, 0.9F,
-                        HudStyle.EDITOR_HOVER.multiplyAlpha(hover * frameOpacity), 6);
-            } else {
-                RenderColor quiet = hidden
-                        ? RenderColor.rgba(255, 255, 255, 42)
-                        : RenderColor.rgba(255, 255, 255, 66);
-                renderer.drawRoundedOutline(bx, by, bw, bh, 4.0F, 0.75F, quiet.multiplyAlpha(frameOpacity), 6);
+                renderer.drawOutline(bx, by, bw, bh,
+                        HudStyle.EDITOR_HOVER.multiplyAlpha(hover * frameOpacity), HudStyle.stroke());
             }
+            // Unselected components draw no border; the game world remains clean.
 
             // Names are auxiliary: show them only for the selected or hovered
             // widget so small adjacent cards never fight over label space.
@@ -267,6 +265,30 @@ public final class HudEditorScreen extends GuiScreen {
                 labelColor = HudStyle.TEXT_SECONDARY.multiplyAlpha(hover * frameOpacity);
             }
             UiFont.BODY_STRONG.drawWithSubtleShadow(label, labelPosition[0], labelPosition[1], size, labelColor);
+        }
+    }
+
+    /**
+     * Draws alignment guides only while dragging. They disappear on release
+     * and when the editor closes, so normal HUD rendering is unaffected.
+     */
+    private void drawAlignmentGuides() {
+        if (dragging == null || snapGuide == null) {
+            return;
+        }
+        RenderManager renderer = RenderManager.getInstance();
+        RenderColor guide = HudStyle.ACCENT.multiplyAlpha(0.62F * frameOpacity);
+        float canvasW = Math.max(1.0F, panelX - 4.0F);
+        float canvasH = height;
+        if (snapGuide.hasVerticalGuide()) {
+            renderer.drawLine(snapGuide.getGuideX(), 0.0F, snapGuide.getGuideX(), canvasH,
+                    guide, HudStyle.stroke());
+            renderer.drawCornerFrame(snapGuide.getGuideX() - 3.0F, 2.0F, 6.0F, 6.0F, 3.0F, guide, 1.0F);
+        }
+        if (snapGuide.hasHorizontalGuide()) {
+            renderer.drawLine(0.0F, snapGuide.getGuideY(), canvasW, snapGuide.getGuideY(),
+                    guide, HudStyle.stroke());
+            renderer.drawCornerFrame(2.0F, snapGuide.getGuideY() - 3.0F, 6.0F, 6.0F, 3.0F, guide, 1.0F);
         }
     }
 
@@ -328,10 +350,10 @@ public final class HudEditorScreen extends GuiScreen {
 
     private void drawPropertiesPanel() {
         RenderManager renderer = RenderManager.getInstance();
-        RenderColor card = RenderColor.rgba(14, 18, 24, 228).multiplyAlpha(frameOpacity);
-        RenderColor border = RenderColor.rgba(255, 255, 255, 26).multiplyAlpha(frameOpacity);
-        renderer.drawRoundedRect(panelX, panelY, panelWidth, panelHeight, 4.0F, card, 8);
-        renderer.drawRoundedOutline(panelX, panelY, panelWidth, panelHeight, 4.0F, 0.75F, border, 8);
+        RenderColor card = RenderColor.rgba(16, 17, 20, 238).multiplyAlpha(frameOpacity);
+        RenderColor border = HudStyle.DIVIDER.multiplyAlpha(frameOpacity);
+        renderer.drawRect(panelX, panelY, panelWidth, panelHeight, card);
+        renderer.drawOutline(panelX, panelY, panelWidth, panelHeight, border, HudStyle.stroke());
 
         controlsX = panelX + 8.0F;
         controlsW = panelWidth - 16.0F;
@@ -418,10 +440,10 @@ public final class HudEditorScreen extends GuiScreen {
         for (int index = 0; index < ACCENT_SWATCHES.length; index++) {
             float sx = paletteStartX + index * (paletteSize + swatchGap);
             RenderColor swatch = ACCENT_SWATCHES[index].multiplyAlpha(frameOpacity);
-            renderer.drawRoundedRect(sx, cy, paletteSize, paletteSize, 2.0F, swatch, 5);
+            renderer.drawRect(sx, cy, paletteSize, paletteSize, swatch);
             if (selected.getColor().toArgb() == ACCENT_SWATCHES[index].toArgb()) {
-                renderer.drawRoundedOutline(sx - 1.0F, cy - 1.0F, paletteSize + 2.0F, paletteSize + 2.0F,
-                        2.5F, 0.8F, primary, 5);
+                renderer.drawOutline(sx - 1.5F, cy - 1.5F, paletteSize + 3.0F, paletteSize + 3.0F,
+                        primary, HudStyle.stroke());
             }
         }
         cy += 14.0F;
@@ -501,14 +523,14 @@ public final class HudEditorScreen extends GuiScreen {
         UiFont.BODY.draw(label, x, y, PANEL_TEXT, secondary);
         UiFont.BODY.draw(value, x + width - UiFont.BODY.width(value, 7.2F), y, 7.2F, muted);
         float trackY = y + 10.5F;
-        float trackH = 3.0F;
-        renderer.drawRoundedRect(x, trackY, width, trackH, trackH * 0.5F, fadeLocal(HudStyle.TRACK), 5);
-        float fillWidth = Math.max(trackH, width * clamp(fraction, 0.0F, 1.0F));
+        float trackH = 1.5F;
+        renderer.drawRect(x, trackY + 1.0F, width, trackH, fadeLocal(HudStyle.DIVIDER));
+        float fillWidth = width * clamp(fraction, 0.0F, 1.0F);
         if (fraction > 0.001F) {
-            renderer.drawRoundedRect(x, trackY, fillWidth, trackH, trackH * 0.5F, accent, 5);
+            renderer.drawRect(x, trackY, fillWidth, 3.0F, accent);
         }
         float knobX = x + width * clamp(fraction, 0.0F, 1.0F);
-        renderer.drawRoundedRect(knobX - 2.2F, trackY - 1.2F, 4.4F, 5.4F, 2.2F, fadeLocal(HudStyle.TEXT_PRIMARY), 5);
+        renderer.drawRect(knobX - 1.5F, trackY - 2.0F, 3.0F, 8.0F, fadeLocal(HudStyle.TEXT_PRIMARY));
         return trackY;
     }
 
@@ -532,8 +554,10 @@ public final class HudEditorScreen extends GuiScreen {
             float sx = hueX + index * segmentWidth;
             renderer.drawHorizontalGradient(sx, trackY, segmentWidth + 0.4F, trackH, from, to);
         }
+        renderer.drawLine(hueX, trackY + trackH + 0.5F, hueX + hueW, trackY + trackH + 0.5F,
+                fadeLocal(HudStyle.DIVIDER), HudStyle.stroke());
         float knobX = hueX + hueW * fraction;
-        renderer.drawRoundedRect(knobX - 2.2F, trackY - 1.2F, 4.4F, 5.4F, 2.2F, fadeLocal(HudStyle.TEXT_PRIMARY), 5);
+        renderer.drawRect(knobX - 1.5F, trackY - 2.0F, 3.0F, 8.0F, fadeLocal(HudStyle.TEXT_PRIMARY));
         return trackY;
     }
 
@@ -545,17 +569,24 @@ public final class HudEditorScreen extends GuiScreen {
                 0.12F, Easing.EASE_OUT_CUBIC, hovered ? 1.0F : 0.0F).getValue();
         RenderColor fill;
         RenderColor text;
+        RenderColor frame = HudStyle.DIVIDER.multiplyAlpha(frameOpacity);
         if (!enabled) {
-            fill = RenderColor.rgba(255, 255, 255, 8).multiplyAlpha(frameOpacity);
+            fill = RenderColor.rgba(27, 29, 33, 110).multiplyAlpha(frameOpacity);
             text = fadeLocal(HudStyle.TEXT_MUTED);
         } else if (active) {
-            fill = fadeLocal(HudStyle.ACCENT).multiplyAlpha(0.82F + hover * 0.10F);
+            fill = HudStyle.ACCENT.withAlpha(Math.round((0.16F + hover * 0.06F) * 255.0F)).multiplyAlpha(frameOpacity);
+            frame = fadeLocal(HudStyle.ACCENT);
             text = fadeLocal(HudStyle.TEXT_PRIMARY);
         } else {
-            fill = RenderColor.rgb(255, 255, 255).withAlpha((0.060F + hover * 0.055F) * frameOpacity);
+            fill = RenderColor.rgba(27, 29, 33, 160).multiplyAlpha((0.75F + hover * 0.25F) * frameOpacity);
+            frame = RenderColor.lerp(HudStyle.DIVIDER, HudStyle.TEXT_SECONDARY, hover * 0.5F).multiplyAlpha(frameOpacity);
             text = fadeLocal(RenderColor.lerp(HudStyle.TEXT_SECONDARY, HudStyle.TEXT_PRIMARY, hover));
         }
-        renderer.drawRoundedRect(x, y, width, CONTROL_HEIGHT, 2.5F, fill, 5);
+        renderer.drawRect(x, y, width, CONTROL_HEIGHT, fill);
+        renderer.drawOutline(x, y, width, CONTROL_HEIGHT, frame, HudStyle.stroke());
+        if (enabled && active) {
+            renderer.drawRect(x, y, 1.6F, CONTROL_HEIGHT, fadeLocal(HudStyle.ACCENT));
+        }
         String shown = ellipsize(UiFont.BODY_STRONG, label, 7.1F, width - 4.0F);
         float tw = UiFont.BODY_STRONG.width(shown, 7.1F);
         float th = UiFont.BODY_STRONG.getLineHeight(7.1F);
@@ -749,10 +780,8 @@ public final class HudEditorScreen extends GuiScreen {
         float barW = totalW;
         float barH = TOOLBAR_HEIGHT;
 
-        renderer.drawRoundedRect(barX, barY, barW, barH, 4.0F,
-                RenderColor.rgba(14, 18, 24, 214).multiplyAlpha(frameOpacity), 8);
-        renderer.drawRoundedOutline(barX, barY, barW, barH, 4.0F, 0.75F,
-                RenderColor.rgba(255, 255, 255, 28).multiplyAlpha(frameOpacity), 8);
+        renderer.drawRect(barX, barY, barW, barH, RenderColor.rgba(16, 17, 20, 238).multiplyAlpha(frameOpacity));
+        renderer.drawOutline(barX, barY, barW, barH, HudStyle.DIVIDER.multiplyAlpha(frameOpacity), HudStyle.stroke());
         float titleY = barY + (barH - UiFont.BODY_STRONG.getLineHeight(TITLE_SIZE)) * 0.5F;
         float cursorX = barX + padding;
         UiFont.BODY_STRONG.draw(title, cursorX, titleY, TITLE_SIZE, fadeLocal(HudStyle.ACCENT));
@@ -781,17 +810,21 @@ public final class HudEditorScreen extends GuiScreen {
                 hovered ? 1.0F : 0.0F, 0.12F, Easing.EASE_OUT_CUBIC, hovered ? 1.0F : 0.0F).getValue();
         RenderColor fill;
         RenderColor text;
+        RenderColor frame = HudStyle.DIVIDER.multiplyAlpha(frameOpacity);
         if (!enabled) {
-            fill = RenderColor.rgba(255, 255, 255, 8).multiplyAlpha(frameOpacity);
+            fill = RenderColor.rgba(27, 29, 33, 110).multiplyAlpha(frameOpacity);
             text = fadeLocal(HudStyle.TEXT_MUTED);
         } else if (primary) {
-            fill = HudStyle.ACCENT.withAlpha((0.78F + hover * 0.14F) * frameOpacity);
+            fill = HudStyle.ACCENT.withAlpha(Math.round((0.18F + hover * 0.08F) * 255.0F)).multiplyAlpha(frameOpacity);
+            frame = fadeLocal(HudStyle.ACCENT);
             text = fadeLocal(HudStyle.TEXT_PRIMARY);
         } else {
-            fill = RenderColor.rgb(255, 255, 255).withAlpha((0.063F + hover * 0.055F) * frameOpacity);
+            fill = RenderColor.rgba(27, 29, 33, 170).multiplyAlpha((0.8F + hover * 0.2F) * frameOpacity);
+            frame = RenderColor.lerp(HudStyle.DIVIDER, HudStyle.TEXT_SECONDARY, hover * 0.5F).multiplyAlpha(frameOpacity);
             text = fadeLocal(RenderColor.lerp(HudStyle.TEXT_SECONDARY, HudStyle.TEXT_PRIMARY, hover));
         }
-        renderer.drawRoundedRect(x, buttonY, width, BUTTON_HEIGHT, BUTTON_RADIUS, fill, 6);
+        renderer.drawRect(x, buttonY, width, BUTTON_HEIGHT, fill);
+        renderer.drawOutline(x, buttonY, width, BUTTON_HEIGHT, frame, HudStyle.stroke());
         float textW = UiFont.BODY_STRONG.width(label, BUTTON_TEXT_SIZE);
         float textH = UiFont.BODY_STRONG.getLineHeight(BUTTON_TEXT_SIZE);
         UiFont.BODY_STRONG.draw(label, x + (width - textW) * 0.5F, buttonY + (BUTTON_HEIGHT - textH) * 0.5F + 0.1F,
@@ -841,11 +874,13 @@ public final class HudEditorScreen extends GuiScreen {
         if (hit == null) {
             selected = null;
             dragging = null;
+            snapGuide = null;
             propertyDrag = PropertyDrag.NONE;
             return;
         }
         selected = hit.getComponent();
         propertyDrag = PropertyDrag.NONE;
+        snapGuide = null;
         if (selected.isDraggable() && !selected.isLocked()) {
             dragging = selected;
             dragOffsetX = mouseX - hit.getX();
@@ -875,7 +910,16 @@ public final class HudEditorScreen extends GuiScreen {
             if (box.getComponent() == dragging) {
                 float desiredX = mouseX - dragOffsetX;
                 float desiredY = mouseY - dragOffsetY;
-                dragging.setPositionFromPixels(desiredX, desiredY, canvasWidth, height,
+                List<float[]> others = new ArrayList<float[]>();
+                for (int otherIndex = 0; otherIndex < boxes.size(); otherIndex++) {
+                    HUDManager.LayoutBox other = boxes.get(otherIndex);
+                    if (other != box) {
+                        others.add(new float[]{other.getX(), other.getY(), other.getWidth(), other.getHeight()});
+                    }
+                }
+                snapGuide = HudAlignment.snap(desiredX, desiredY, box.getWidth(), box.getHeight(),
+                        others, canvasWidth, height, 4.0F);
+                dragging.setPositionFromPixels(snapGuide.getX(), snapGuide.getY(), canvasWidth, height,
                         box.getWidth(), box.getHeight());
                 break;
             }
@@ -886,6 +930,7 @@ public final class HudEditorScreen extends GuiScreen {
     protected void mouseReleased(int mouseX, int mouseY, int state) {
         if (state == 0) {
             dragging = null;
+            snapGuide = null;
             propertyDrag = PropertyDrag.NONE;
         }
         super.mouseReleased(mouseX, mouseY, state);

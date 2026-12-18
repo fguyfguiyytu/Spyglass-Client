@@ -73,11 +73,13 @@ public class ThemeManagerTest {
         manager.resetToDefaults();
         assertEquals(HudStyle.DEFAULT_ACCENT, HudStyle.ACCENT);
         assertEquals(HudStyle.DEFAULT_TEXT_PRIMARY, HudStyle.TEXT_PRIMARY);
-        assertEquals(3.0F, HudStyle.CORNER_RADIUS, 0.0F);
+        assertEquals(HudStyle.DEFAULT_CORNER_RADIUS, HudStyle.CORNER_RADIUS, 0.0F);
         assertEquals(CyberPalette.DEFAULT_CYAN, CyberPalette.CYAN);
         assertEquals(CyberPalette.DEFAULT_CANVAS, CyberPalette.CANVAS);
         assertEquals(1.0F, manager.hudOpacityFactor(), 0.0F);
         assertEquals(1.0F, manager.animationFactor(), 0.0F);
+        assertEquals(HudStyle.DEFAULT_LINE_WIDTH, HudStyle.LINE_WIDTH, 0.0F);
+        assertEquals(HudStyle.DEFAULT_SPACING, HudStyle.SPACING, 0.0F);
     }
 
     @Test

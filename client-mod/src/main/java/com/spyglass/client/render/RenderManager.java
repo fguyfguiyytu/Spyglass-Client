@@ -17,7 +17,7 @@ import net.minecraft.client.gui.ScaledResolution;
  */
 public final class RenderManager {
     public static final RenderManager INSTANCE = new RenderManager();
-    public static final float DEFAULT_PANEL_RADIUS = 8.0F;
+    public static final float DEFAULT_PANEL_RADIUS = HybridPalette.CORNER_RADIUS;
 
     private RenderManager() {
     }
@@ -31,6 +31,49 @@ public final class RenderManager {
      */
     public void drawRect(float x, float y, float width, float height, RenderColor color) {
         RenderUtils.fillRect(x, y, width, height, color);
+    }
+
+    /**
+     * Draws a straight line with the given thickness and restores GL state.
+     */
+    public void drawLine(float x1, float y1, float x2, float y2, RenderColor color, float thickness) {
+        RenderUtils.drawLine(x1, y1, x2, y2, color, thickness);
+    }
+
+    /**
+     * Draws a sharp rectangular outline using the shared Linear style.
+     */
+    public void drawOutline(float x, float y, float width, float height, RenderColor color) {
+        RenderUtils.drawOutline(x, y, width, height, color);
+    }
+
+    public void drawOutline(float x, float y, float width, float height, RenderColor color, float thickness) {
+        RenderUtils.drawOutline(x, y, width, height, color, thickness);
+    }
+
+    /**
+     * Draws four L-shaped corner brackets used for selection and edit bounds.
+     */
+    public void drawCornerFrame(float x, float y, float width, float height, float size, RenderColor color) {
+        RenderUtils.drawCornerFrame(x, y, width, height, size, color);
+    }
+
+    public void drawCornerFrame(float x, float y, float width, float height, float size, RenderColor color, float thickness) {
+        RenderUtils.drawCornerFrame(x, y, width, height, size, color, thickness);
+    }
+
+    /**
+     * Draws a horizontal one-pixel divider.
+     */
+    public void drawDivider(float x, float y, float length, RenderColor color) {
+        RenderUtils.drawDivider(x, y, length, color);
+    }
+
+    /**
+     * Draws the compact section label used throughout the Linear interface.
+     */
+    public int drawSectionLabel(String text, float x, float y, RenderColor color) {
+        return drawText(text, x, y, color);
     }
 
     /**

@@ -88,15 +88,21 @@ public final class NotificationOverlay {
         RenderManager renderer = RenderManager.getInstance();
         RenderColor accent = typeColor(notification.getType());
         com.spyglass.client.theme.ThemeManager themes = com.spyglass.client.theme.ThemeManager.getInstance();
+        float themeOpacity = themes.getSettings().isStyleNotifications()
+                ? themes.getSettings().getOpacity() : 1.0F;
+        float cardAlpha = alpha * themeOpacity;
         if (manager.isBackground()) {
-            float themeOpacity = themes.getSettings().isStyleNotifications()
-                    ? themes.getSettings().getOpacity() : 1.0F;
-            renderer.drawRoundedRect(x, y, width, CARD_HEIGHT, 4.0F,
-                    themes.notificationSurface().multiplyAlpha(alpha * themeOpacity), 7);
-            renderer.drawRoundedOutline(x, y, width, CARD_HEIGHT, 4.0F, 0.75F,
-                    themes.notificationBorder().multiplyAlpha(alpha * themeOpacity), 7);
+            // Hybrid Linear: dark flat surface, 1px divider frame, no large coloured card.
+            renderer.drawRect(x, y, width, CARD_HEIGHT,
+                    com.spyglass.client.render.HybridPalette.alpha(themes.notificationSurface(), 205).multiplyAlpha(cardAlpha));
+            renderer.drawOutline(x, y, width, CARD_HEIGHT,
+                    themes.notificationBorder().multiplyAlpha(cardAlpha), 1.0F);
         }
-        renderer.drawRoundedRect(x, y + 6.0F, 2.0F, CARD_HEIGHT - 12.0F, 1.0F, accent.multiplyAlpha(alpha), 5);
+        // Left recognition line plus bottom divider carry structure and state.
+        renderer.drawLine(x, y + 5.0F, x, y + CARD_HEIGHT - 5.0F, accent.multiplyAlpha(cardAlpha), 2.0F);
+        renderer.drawLine(x + 7.0F, y + CARD_HEIGHT - 1.0F, x + width - 7.0F, y + CARD_HEIGHT - 1.0F,
+                com.spyglass.client.render.HybridPalette.rgba(
+                        com.spyglass.client.render.HybridPalette.DIVIDER, 170).multiplyAlpha(cardAlpha), 1.0F);
         RenderColor title = themes.notificationTextPrimary().multiplyAlpha(alpha);
         RenderColor message = themes.notificationTextSecondary().multiplyAlpha(alpha);
         float textX = x + 10.0F;

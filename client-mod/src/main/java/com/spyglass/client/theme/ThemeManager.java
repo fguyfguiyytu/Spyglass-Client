@@ -35,7 +35,7 @@ public final class ThemeManager {
         boolean styleHudFamily = next.isStyleHud() || next.isStyleEditors() || next.isStyleNotifications();
         if (styleHudFamily) {
             HudStyle.applyTheme(palette.getText(), palette.getSecondary(), palette.getPrimary(),
-                    palette.getBackground(), next.getCornerRadius());
+                    palette.getBackground(), next.getCornerRadius(), next.getLineWidth(), next.getSpacing());
         } else {
             HudStyle.resetThemeTokens();
         }

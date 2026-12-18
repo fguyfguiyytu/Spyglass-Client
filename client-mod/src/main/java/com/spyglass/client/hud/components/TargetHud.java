@@ -112,7 +112,7 @@ public final class TargetHud extends HUDComponent {
         boolean preview = context.isEditMode() && target == PREVIEW;
         float hurt = animations.transitionFloat("hud:target:hurt", target.isHurt() ? 1.0F : 0.0F,
                 0.12F, Easing.EASE_OUT_QUAD, target.isHurt() ? 1.0F : 0.0F).getValue();
-        drawSurface(CARD_WIDTH, height, 4.0F);
+        drawSurface(CARD_WIDTH, height, HudStyle.CORNER_RADIUS);
         RenderManager renderer = RenderManager.getInstance();
         RenderColor accent = getAccentColor();
         RenderColor primary = fade(HudStyle.TEXT_PRIMARY);
@@ -121,8 +121,8 @@ public final class TargetHud extends HUDComponent {
 
         if (hurt > 0.02F) {
             RenderColor danger = fade(HudStyle.STATUS_DANGER);
-            renderer.drawRoundedOutline(0.0F, 0.0F, CARD_WIDTH, height, 4.0F, 0.9F,
-                    danger.multiplyAlpha(0.55F * hurt), 6);
+            renderer.drawOutline(0.0F, 0.0F, CARD_WIDTH, height,
+                    danger.multiplyAlpha(0.55F * hurt), HudStyle.stroke());
         }
 
         float contentLeft = showPlayerHead ? CONTENT_X : PADDING;
@@ -151,13 +151,12 @@ public final class TargetHud extends HUDComponent {
         float fraction = healthAnimation ? health.getValue() : targetFraction;
         fraction = Math.max(0.0F, Math.min(1.0F, fraction));
         if (showHealth) {
-            renderer.drawRoundedRect(barX, barY, barWidth, BAR_HEIGHT, BAR_HEIGHT * 0.5F, fade(HudStyle.TRACK), 6);
+            renderer.drawRect(barX, barY, barWidth, BAR_HEIGHT, fade(HudStyle.DIVIDER));
             RenderColor fillColor = fraction <= 0.25F ? fade(HudStyle.STATUS_DANGER)
                     : fraction <= 0.5F ? fade(HudStyle.STATUS_WARN) : accent;
             float fillWidth = barWidth * fraction;
             if (fillWidth > 0.05F) {
-                renderer.drawRoundedRect(barX, barY, Math.max(BAR_HEIGHT, fillWidth), BAR_HEIGHT,
-                        BAR_HEIGHT * 0.5F, fillColor, 6);
+                renderer.drawRect(barX, barY, Math.max(BAR_HEIGHT, fillWidth), BAR_HEIGHT, fillColor);
             }
             String hp = preview ? "16.0 / 20" : formatHealth(target);
             UiFont.BODY.draw(hp, barX, barY + 6.0F, SMALL_SIZE, secondary);
@@ -192,8 +191,8 @@ public final class TargetHud extends HUDComponent {
         RenderManager renderer = RenderManager.getInstance();
         float x = PADDING;
         float y = PADDING;
-        renderer.drawRoundedRect(x, y, HEAD_SIZE, HEAD_SIZE, 4.0F,
-                fade(RenderColor.rgba(255, 255, 255, 16)), 6);
+        renderer.drawRect(x, y, HEAD_SIZE, HEAD_SIZE, fade(RenderColor.rgba(16, 17, 20, 120)));
+        renderer.drawLine(x, y, x, y + HEAD_SIZE, getAccentColor(), 1.6F);
         boolean drewSkin = false;
         if (!preview && target.getSkin() != null) {
             try {
@@ -206,14 +205,14 @@ public final class TargetHud extends HUDComponent {
         if (!drewSkin) {
             String initial = target.getName().isEmpty() ? "?" : target.getName().substring(0, 1).toUpperCase(Locale.ROOT);
             RenderColor accent = getAccentColor();
-            renderer.drawRoundedRect(x + 3.0F, y + 3.0F, HEAD_SIZE - 6.0F, HEAD_SIZE - 6.0F, 5.0F,
-                    accent.multiplyAlpha(0.20F), 6);
+            renderer.drawOutline(x + 3.0F, y + 3.0F, HEAD_SIZE - 6.0F, HEAD_SIZE - 6.0F,
+                    accent, HudStyle.stroke());
             float w = UiFont.BODY_STRONG.width(initial, 11.0F);
             float h = UiFont.BODY_STRONG.getLineHeight(11.0F);
             UiFont.BODY_STRONG.draw(initial, x + (HEAD_SIZE - w) * 0.5F, y + (HEAD_SIZE - h) * 0.5F,
                     11.0F, fade(HudStyle.TEXT_PRIMARY));
         }
-        renderer.drawRoundedOutline(x, y, HEAD_SIZE, HEAD_SIZE, 4.0F, 0.75F, fade(HudStyle.BORDER_SUBTLE), 6);
+        renderer.drawOutline(x, y, HEAD_SIZE, HEAD_SIZE, fade(HudStyle.DIVIDER), HudStyle.stroke());
     }
 
     private static String formatHealth(TargetSnapshot target) {

@@ -6,6 +6,7 @@ import com.spyglass.client.hud.components.CpsHud;
 import com.spyglass.client.hud.components.CrosshairHud;
 import com.spyglass.client.hud.components.FpsHud;
 import com.spyglass.client.hud.components.KeystrokesHud;
+import com.spyglass.client.hud.components.ModuleListHud;
 import com.spyglass.client.hud.components.PingHud;
 import com.spyglass.client.hud.components.PotionHud;
 import com.spyglass.client.hud.components.TargetHud;
@@ -31,7 +32,8 @@ public final class HudRegistry {
                 new ArmorHud(),
                 new PotionHud(),
                 new CrosshairHud(),
-                new TargetHud()
+                new TargetHud(),
+                new ModuleListHud()
         );
     }
 }

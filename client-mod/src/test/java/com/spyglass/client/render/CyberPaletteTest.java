@@ -11,32 +11,32 @@ import static org.junit.Assert.assertTrue;
 public class CyberPaletteTest {
     @Test
     public void exposesStableCyberTechSurfaceAndAccentTokens() {
-        assertEquals(0xFF040812, CyberPalette.CANVAS.toArgb());
-        assertEquals(0xE8081020, CyberPalette.PANEL.toArgb());
-        assertEquals(0xFF0D182F, CyberPalette.PANEL_ELEVATED.toArgb());
-        assertEquals(0x9400E5FF, CyberPalette.PANEL_BORDER.toArgb());
-        assertEquals(0x2600E5FF, CyberPalette.PANEL_GLOW.toArgb());
+        assertEquals(0xFF101114, CyberPalette.CANVAS.toArgb());
+        assertEquals(0xF61B1D21, CyberPalette.PANEL.toArgb());
+        assertEquals(0xFF1B1D21, CyberPalette.PANEL_ELEVATED.toArgb());
+        assertEquals(0xFF353940, CyberPalette.PANEL_BORDER.toArgb());
+        assertEquals(0x008CA8C8, CyberPalette.PANEL_GLOW.toArgb());
 
-        assertEquals(RenderColor.rgb(0, 229, 255), CyberPalette.CYAN);
-        assertEquals(RenderColor.rgb(47, 128, 255), CyberPalette.ELECTRIC_BLUE);
-        assertEquals(RenderColor.rgb(139, 92, 246), CyberPalette.VIOLET);
-        assertEquals(RenderColor.rgb(255, 43, 214), CyberPalette.MAGENTA);
-        assertEquals(RenderColor.rgb(57, 255, 136), CyberPalette.SUCCESS);
-        assertEquals(RenderColor.rgb(255, 184, 51), CyberPalette.WARNING);
-        assertEquals(RenderColor.rgb(255, 64, 105), CyberPalette.DANGER);
-        assertEquals(RenderColor.rgb(230, 247, 255), CyberPalette.TEXT_PRIMARY);
-        assertEquals(RenderColor.rgb(140, 166, 204), CyberPalette.TEXT_SECONDARY);
-        assertEquals(RenderColor.rgb(87, 108, 145), CyberPalette.TEXT_DIM);
+        assertEquals(RenderColor.rgb(140, 168, 200), CyberPalette.CYAN);
+        assertEquals(RenderColor.rgb(120, 145, 174), CyberPalette.ELECTRIC_BLUE);
+        assertEquals(RenderColor.rgb(120, 133, 150), CyberPalette.VIOLET);
+        assertEquals(RenderColor.rgb(108, 121, 138), CyberPalette.MAGENTA);
+        assertEquals(RenderColor.rgb(108, 168, 140), CyberPalette.SUCCESS);
+        assertEquals(RenderColor.rgb(205, 168, 112), CyberPalette.WARNING);
+        assertEquals(RenderColor.rgb(200, 112, 118), CyberPalette.DANGER);
+        assertEquals(RenderColor.rgb(241, 242, 244), CyberPalette.TEXT_PRIMARY);
+        assertEquals(RenderColor.rgb(161, 166, 174), CyberPalette.TEXT_SECONDARY);
+        assertEquals(RenderColor.rgb(112, 117, 126), CyberPalette.TEXT_DIM);
     }
 
     @Test
     public void glowsShareAccentHuesWithLowOpacity() {
-        assertEquals(CyberPalette.CYAN.withAlpha(38), CyberPalette.PANEL_GLOW);
-        assertEquals(CyberPalette.CYAN.withAlpha(38), CyberPalette.GLOW_CYAN);
-        assertEquals(CyberPalette.MAGENTA.withAlpha(38), CyberPalette.GLOW_MAGENTA);
-        assertEquals(CyberPalette.CYAN.getRed(), CyberPalette.PANEL_BORDER.getRed());
-        assertEquals(CyberPalette.CYAN.getGreen(), CyberPalette.PANEL_BORDER.getGreen());
-        assertEquals(CyberPalette.CYAN.getBlue(), CyberPalette.PANEL_BORDER.getBlue());
+        assertEquals(CyberPalette.CYAN.withAlpha(0), CyberPalette.PANEL_GLOW);
+        assertEquals(CyberPalette.CYAN.withAlpha(0), CyberPalette.GLOW_CYAN);
+        assertEquals(CyberPalette.MAGENTA.withAlpha(0), CyberPalette.GLOW_MAGENTA);
+        assertEquals(HybridPalette.DIVIDER.getRed(), CyberPalette.PANEL_BORDER.getRed());
+        assertEquals(HybridPalette.DIVIDER.getGreen(), CyberPalette.PANEL_BORDER.getGreen());
+        assertEquals(HybridPalette.DIVIDER.getBlue(), CyberPalette.PANEL_BORDER.getBlue());
     }
 
     @Test

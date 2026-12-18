@@ -6,6 +6,7 @@ import com.spyglass.client.hud.components.CpsHud;
 import com.spyglass.client.hud.components.CrosshairHud;
 import com.spyglass.client.hud.components.FpsHud;
 import com.spyglass.client.hud.components.KeystrokesHud;
+import com.spyglass.client.hud.components.ModuleListHud;
 import com.spyglass.client.hud.components.PingHud;
 import com.spyglass.client.hud.components.PotionHud;
 import com.spyglass.client.hud.components.TargetHud;
@@ -24,19 +25,17 @@ import static org.junit.Assert.assertThrows;
 
 public class HudRegistryTest {
     private static final List<String> EXPECTED_IDS = Arrays.asList(
-            "fps", "cps", "ping", "coordinates", "keystrokes", "armor", "potion", "crosshair", "target");
+            "fps", "cps", "ping", "coordinates", "keystrokes", "armor", "potion", "crosshair", "target", "active_modules");
 
     @Test
-    public void registersNineSeparateEnabledComponentsInStableOrder() {
+    public void registersTenSeparateEnabledComponentsInStableOrder() {
         HUDManager manager = new HUDManager();
-
         HudRegistry.registerBuiltinComponents(manager);
-
-        assertEquals(9, manager.getComponentCount());
+        assertEquals(10, manager.getComponentCount());
         assertEquals(EXPECTED_IDS.size(), manager.getEnabledComponents().size());
         Class<?>[] expectedTypes = {
-                FpsHud.class, CpsHud.class, PingHud.class, CoordinatesHud.class,
-                KeystrokesHud.class, ArmorHud.class, PotionHud.class, CrosshairHud.class, TargetHud.class
+                FpsHud.class, CpsHud.class, PingHud.class, CoordinatesHud.class, KeystrokesHud.class,
+                ArmorHud.class, PotionHud.class, CrosshairHud.class, TargetHud.class, ModuleListHud.class
         };
         Set<String> ids = new HashSet<String>();
         for (int index = 0; index < EXPECTED_IDS.size(); index++) {
@@ -47,17 +46,15 @@ public class HudRegistryTest {
             assertTrue(component.isEnabled());
             ids.add(component.getId());
         }
-        assertEquals(9, ids.size());
-        assertEquals(9, new HashSet<Class<?>>(Arrays.asList(expectedTypes)).size());
+        assertEquals(10, ids.size());
         assertNotNull(manager.getClickTracker());
         assertThrows(NullPointerException.class, () -> HudRegistry.registerBuiltinComponents(null));
     }
 
     @Test
-    public void builtinsStartOpaqueWithIdentityScaleAndModernDefaults() {
+    public void builtinsUseHybridLinearCornerSlotsAndDefaults() {
         HUDManager manager = new HUDManager();
         HudRegistry.registerBuiltinComponents(manager);
-
         for (HUDComponent component : manager.getComponents()) {
             assertEquals(1.0F, component.getScale(), 0.0F);
             assertEquals(1.0F, component.getOpacity(), 0.0F);
@@ -73,14 +70,17 @@ public class HudRegistryTest {
                 assertTrue(component.isDraggable());
             }
         }
-
         assertEquals(0.015F, manager.getComponentById("fps").getPositionX(), 0.0F);
-        assertEquals(0.50F, manager.getComponentById("cps").getPositionX(), 0.0F);
-        assertEquals(0.985F, manager.getComponentById("ping").getPositionX(), 0.0F);
+        assertEquals(0.985F, manager.getComponentById("cps").getPositionX(), 0.0F);
+        assertEquals(0.47F, manager.getComponentById("cps").getPositionY(), 0.0F);
+        assertEquals(0.37F, manager.getComponentById("ping").getPositionX(), 0.0F);
+        assertEquals(0.055F, manager.getComponentById("ping").getPositionY(), 0.0F);
         assertEquals(0.015F, manager.getComponentById("coordinates").getPositionX(), 0.0F);
-        assertEquals(0.125F, manager.getComponentById("coordinates").getPositionY(), 0.0F);
+        assertEquals(0.17F, manager.getComponentById("coordinates").getPositionY(), 0.0F);
         assertEquals(0.982F, manager.getComponentById("keystrokes").getPositionY(), 0.0F);
-        assertEquals(0.18F, manager.getComponentById("potion").getPositionY(), 0.0F);
+        assertEquals(0.68F, manager.getComponentById("potion").getPositionY(), 0.0F);
+        assertEquals(0.985F, manager.getComponentById("active_modules").getPositionX(), 0.0F);
+        assertEquals(0.018F, manager.getComponentById("active_modules").getPositionY(), 0.0F);
         assertEquals(0.5F, manager.getComponentById("crosshair").getPositionX(), 0.0F);
         assertEquals(0.5F, manager.getComponentById("crosshair").getPositionY(), 0.0F);
     }
