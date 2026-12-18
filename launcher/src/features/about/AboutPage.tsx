@@ -13,6 +13,7 @@ import {
 import { BrandMark } from '../../components/BrandMark';
 import { describeError, openProjectLink, type ProjectLinkId } from '../../services/backend';
 import type { AppInfo } from '../../types/backend';
+import { UpdatePanel } from './UpdatePanel';
 
 export const PROJECT_LINKS = {
   repository: 'https://github.com/fguyfguiyytu/Spyglass-Client',
@@ -120,6 +121,8 @@ export function AboutPage({ appInfo, loading = false, error = null, onRefresh }:
               </div>
             </div>
           </section>
+
+          <UpdatePanel currentVersion={appInfo.version} />
 
           <div className="about-grid">
             <section className="about-panel" aria-label="运行信息">

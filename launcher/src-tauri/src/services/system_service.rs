@@ -67,6 +67,7 @@ pub fn project_link(resource: &str) -> Result<&'static str, String> {
         "repository" => Ok("https://github.com/fguyfguiyytu/Spyglass-Client"),
         "issues" => Ok("https://github.com/fguyfguiyytu/Spyglass-Client/issues"),
         "appid_review" => Ok("https://github.com/fguyfguiyytu/Spyglass-Client/blob/main/docs/APPID-REVIEW.md"),
+        "releases" => Ok("https://github.com/fguyfguiyytu/Spyglass-Client/releases"),
         _ => Err("未知的项目链接".to_string()),
     }
 }
@@ -166,6 +167,7 @@ mod tests {
             project_link("appid_review").unwrap(),
             "https://github.com/fguyfguiyytu/Spyglass-Client/blob/main/docs/APPID-REVIEW.md"
         );
+        assert_eq!(project_link("releases").unwrap(), "https://github.com/fguyfguiyytu/Spyglass-Client/releases");
         assert!(project_link("https://example.com").is_err());
         assert!(project_link("file:///C:/Windows/System32/calc.exe").is_err());
         assert!(project_link("").is_err());

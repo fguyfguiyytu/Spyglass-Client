@@ -6,4 +6,5 @@ pub mod launcher_service;
 pub mod logs;
 pub mod settings_service;
 pub mod system_service;
+pub mod updater;
 pub mod versions_service;

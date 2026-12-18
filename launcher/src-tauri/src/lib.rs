@@ -19,6 +19,7 @@ use services::installer::InstallerService;
 use services::launcher_service::LauncherService;
 use services::logs::{LauncherLog, LogsService};
 use services::settings_service::SettingsService;
+use services::updater::UpdaterService;
 use services::versions_service::VersionsService;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -65,6 +66,9 @@ pub fn run() {
             let logs_service = Arc::new(LogsService::new(&data_root, Arc::clone(&versions_service), Arc::clone(&launcher_log))
                 .map_err(|error| std::io::Error::new(std::io::ErrorKind::Other, error))?);
             app.manage(Arc::clone(&logs_service));
+            let updater_service = Arc::new(UpdaterService::new(&data_root, Some(Arc::clone(&launcher_log)))
+                .map_err(|error| std::io::Error::new(std::io::ErrorKind::Other, error))?);
+            app.manage(updater_service);
             let hosts: Vec<String> = OFFICIAL_DOWNLOAD_HOSTS.iter().map(|host| host.to_string()).collect();
             let download_manager = DownloadManager::new_with_options(&data_root, hosts, false, 4, 2)
                 .map_err(|error| std::io::Error::new(std::io::ErrorKind::Other, error))?;
@@ -211,7 +215,10 @@ pub fn run() {
             commands::logs::logs_list,
             commands::logs::logs_read,
             commands::logs::logs_reveal,
-            commands::logs::logs_export
+            commands::logs::logs_export,
+            commands::updater::updates_check,
+            commands::updater::updates_download,
+            commands::updater::updates_run_installer
         ])
         .run(tauri::generate_context!())
         .expect("error while running Spyglass Launcher");

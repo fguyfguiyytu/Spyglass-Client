@@ -7,7 +7,7 @@ export const BACKEND_COMMANDS = {
   openProjectLink: 'open_project_link',
 } as const;
 
-export type ProjectLinkId = 'repository' | 'issues' | 'appid_review';
+export type ProjectLinkId = 'repository' | 'issues' | 'appid_review' | 'releases';
 
 /**
  * Reads launcher metadata from the Rust core. This is the single bridge

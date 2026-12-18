@@ -30,7 +30,7 @@
 
 - Client Mod Hybrid Linear UI（2026-12-18）：完成 `HybridPalette` 单色调色板、`RenderUtils` 线框/角标/分隔线 API、Theme Line Width/Spacing、HUD 全组件线框化与新增右上 `active_modules`（HUD 10 组件）、ClickGUI 625×390 三栏线框与新版控件/最小化关闭、HUD Editor 选中角标/对齐辅助线/4px 吸附、Notifications 线框化；JUnit 41 套件 **220 项通过**，构建 `SpyglassClient-0.1.0.jar`（984,314 B），真实 `runClient` 加载世界中 HUD 渲染无异常；ClickGUI/HUD Editor/通知等新 UI 的真机目视与鼠标交互回归待完成。
 
-**剩余待办（外部/真机验收）**：真实 Microsoft 交互式登录与进入游戏验收（等待 Mojang AppID 审批）；Hybrid Linear 新 UI 与 10 个视觉模块的游戏内逐项目视/鼠标交互回归；代码签名、自动更新与远程崩溃报告上传服务（当前仅本地自动归档）。
+- Launcher 自动更新（2026-12-18）：新增 `UpdaterService` 与 `updates_check` / `updates_download` / `updates_run_installer`，匿名读取公开 GitHub Releases、语义版本比较与稳定/预发布回退、Windows x64 资产选择、受信 HTTPS 主机白名单与手动重定向、SHA-256 摘要（GitHub digest 或校验和文件）流式下载与原子落盘、进度事件、二次确认后重新校验并交互式启动安装器；About 页面 UpdatePanel 自动检查并显示进度/错误/最新状态；Rust 测试 75 passed（2 ignored 真实网络测试已单独实跑通过：真实 GitHub API 检查、真实下载 3.8 MB 安装包通过 SHA-256 与篡改拒绝），前端 56 项测试通过，最终 release 桌面验证显示真实最新预发布版本。**尚未实现**静默后台自动安装/替换与代码签名。
 
 ## 后续阶段（统一规划）
 
@@ -40,7 +40,7 @@
 | Phase 2 | Core Experience & Launcher Integration | 进行中 | Client Mod：Target HUD、Notifications、HUD 属性面板；Launcher：Microsoft OAuth、安全凭据存储、Accounts 真实接入。后续：Theme System、更多视觉模块 |
 | Phase 3 | Customization & Environment | Launcher 切片已完成，Client Mod 部分待做 | Launcher：**Java 8 检测、Settings 持久化、Versions 目录/实例管理、Minecraft 1.8.9 + Forge 11.15.1.2318 真实安装已完成并做真实桌面验证**。Client Mod：Theme System 与 Hit Indicator、Direction HUD、Armor Status 等 10 个新视觉模块已实现，待真机目视回归 |
 | Phase 4 | Integration | 接近完成（待真机/登录验收） | Client Mod：**10 个新增视觉模块已实现并通过 JUnit/启动冒烟**，更多真机目视回归与性能优化待做；Launcher：**下载/安装/JVM 启动/Logs 进阶/自定义目录/Forge 库校验已实现**；真实游戏启动待账号登录验收 |
-| Phase 5 | Release & Polish | 进行中 | 已完成：Windows MSI/NSIS 安装包构建、`v0.1.0` GitHub 预发布与 tag 发布工作流；待做：代码签名、自动更新、配置迁移与更多兼容性回归 |
+| Phase 5 | Release & Polish | 进行中 | 已完成：Windows MSI/NSIS 安装包构建、`v0.1.0` GitHub 预发布与 tag 发布工作流、真实更新检查/SHA-256 校验下载/交互式启动已校验安装器；待做：代码签名、静默后台自动安装、配置迁移与更多兼容性回归 |
 
 ## 与原 Launcher 阶段编号的映射
 

@@ -72,6 +72,20 @@ function mockHealthyBackend() {
     if (command === 'installs_list') return [];
     if (command === 'downloads_list') return [];
     if (command === 'logs_list') return [];
+    if (command === 'updates_check') {
+      return {
+        currentVersion: '0.1.0',
+        latestVersion: '0.1.0',
+        updateAvailable: false,
+        isPrerelease: true,
+        tagName: 'v0.1.0',
+        releaseName: 'Spyglass Client v0.1.0',
+        publishedAt: '2026-12-18T12:31:13Z',
+        releaseNotes: '',
+        releaseUrl: 'https://github.com/fguyfguiyytu/Spyglass-Client/releases/tag/v0.1.0',
+        asset: null,
+      };
+    }
     if (command === 'game_status') {
       return {
         state: 'idle', instanceId: null, instanceName: null, pid: null, startedAt: null,
@@ -189,6 +203,8 @@ describe('Spyglass Launcher App', () => {
     expect(screen.getByText('启动器版本').parentElement).toHaveTextContent('v0.1.0');
     expect(screen.getByText('Development（开发构建）')).toBeInTheDocument();
     expect(screen.queryByText(/SCHEDULED/)).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('update-status')).toHaveTextContent('已是最新版本 v0.1.0'));
+    expect(mockedInvoke).toHaveBeenCalledWith('updates_check');
 
     fireEvent.click(screen.getByRole('button', { name: 'Home' }));
     expect(await screen.findByText('pong')).toBeInTheDocument();

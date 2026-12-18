@@ -65,6 +65,16 @@
 - **有界 ZIP 导出与自动崩溃归档**：`logs_export` 仅导出受控发现结果（`entryId` 为空导出全部，非空必须匹配已发现 ID），单文件上限 64 MiB、总计上限 256 MiB；归档内条目名由 Rust 从分类、安全实例 ID 与文件名白名单重建并去重，不采用前端路径；先写入 `logs/exports/*.part`、`fsync` 后原子重命名，导出目录拒绝符号链接并要求规范路径位于数据根内。游戏异常退出（failed 或非零退出码）时自动将最近最多 8 个该实例游戏输出/崩溃报告打包为 `spyglass-crash-<instance>-<ms>.zip`，仅落盘归档并记录日志；**远程上传未实现**（没有配置接收服务，不伪造上传成功）。
 - **About 页面数据边界**：版本、Tauri 版本、目标 MC/Forge/Java、平台、架构、构建配置全部来自 `get_app_info` 的编译期真实元数据；项目链接为固定的公开 GitHub 仓库/Issues/审批说明 URL。由于 Tauri 默认拒绝外部新窗口，点击链接统一由 `open_project_link` 处理：Rust 仅匹配 `repository`、`issues`、`appid_review` 三个资源键到硬编码 HTTPS 地址，再以无窗口 `rundll32 url.dll,FileProtocolHandler` 调用系统默认浏览器；未知键、任意 URL、`file://` 等一律拒绝（Rust 单元测试覆盖）。MIT 许可文本位于仓库根 `LICENSE`，字体 OFL 文本随 `src/assets/fonts/` 提供。
 
+### 1.5.2 Launcher 更新检查与校验下载（已实现）
+
+- **固定来源**：`services/updater.rs` 只访问公开只读 GitHub Releases API（`api.github.com/repos/fguyfguiyytu/Spyglass-Client/releases?per_page=30`）与 release 资产地址（`github.com`、`objects.githubusercontent.com`、`release-assets.githubusercontent.com`）；前端 `updates_check`/`updates_download`/`updates_run_installer` 不接收任何 URL、路径、版本号或资产名参数。API 请求禁止重定向（`redirects(0)`）、连接超时 12s、读取超时 45s、响应最多读 2 MiB。
+- **手动重定向校验**：下载最多跟踪 5 次重定向，仅接受绝对 `https://`  Location 且逐跳通过 `validate_download_url`：主机必须在固定白名单中、禁止 URL 内嵌凭据（`@`）或自定义端口（`:`）、禁止控制字符/空格与 `..` 路径段；相对重定向与非 HTTPS 全部拒绝。GitHub API 的 403 匿名限流与其他 HTTP/传输错误转为不含响应正文/凭证的安全提示。
+- **摘要与资产约束**：版本标签仅接受 `v?数字.数字.数字`，忽略 draft 与带预发布后缀的标签；稳定版优先，仓库暂无稳定版时回退到最高合法预发布并明确 `isPrerelease=true`。资产选择按 NSIS（`*-setup.exe` 含 x64/amd64）→ MSI（`.msi` 含 x64）→ 便携 `spyglass-launcher.exe`；下载 URL 仍需通过主机白名单。SHA-256 优先取 release asset `digest: sha256:<64hex>`；缺失时读取同发布 `SHA256SUMS.txt`/`*-SHA256SUMS.txt`（如该文件自身带 digest 先验证它）并匹配资产 basename；无法取得有效 64 位十六进制摘要时拒绝下载。
+- **安全落盘与完整性**：仅在后端重新检查确实有新版本后下载；目标目录 `<data_root>/updates` 需非符号链接并在规范数据根内；本地文件名由 Rust 清洗（仅 ASCII 字母数字 `. _ -`，空格转下划线，拒绝空名、前导点、`..`、超长、非 `.exe/.msi` 及 Windows 保留设备名 CON/PRN/AUX/NUL/COM1-9/LPT1-9）。实际下载大小必须与发布声明的 `size` 完全一致且不超过 512 MiB，超限或截断立即中止；流式写入随机 `.part` 临时文件，`flush + sync_all` 后使用既有 `verify_file(SHA-256)` 常量时间比较，任何失败均清理临时文件；全部通过后原子重命名为受管安装包，不允许替换目标处的非普通文件/符号链接。
+- **执行边界**：`updates_run_installer` 仅能运行本进程刚下载并记录的受管更新，拒绝前端指定路径；执行前立即重新检查路径规范位于 `<data_root>/updates`、非符号链接普通文件且 SHA-256 仍匹配，否则拒绝。Windows 上 NSIS 以结构化 `Command::new(<plain canonical path>)` 启动，MSI 以 `msiexec.exe /i <plain canonical path>` 启动，不经过 Shell、不静默覆盖正在运行的程序；便携版不自动执行；结果仅返回“已启动安装程序”，不伪称安装完成。`UpdatePanel` 运行前要求用户二次确认（确认运行/取消）。
+- **日志与 UI 数据边界**：更新日志只记录版本号、文件名、字节数与 SHA-256 校验结果（不记录任何账号 Token）；更新说明去除控制字符（保留换行/制表）并限制长度；About 面板将 release notes 作为纯文本 `<pre>` 渲染，不启用 HTML 注入；发布页打开经 `open_project_link('releases')` 固定白名单映射到仓库 releases 页面。
+- **当前边界**：未实现静默后台安装、自动重启替换或增量更新；更新包依赖 TLS 与 GitHub Release 摘要验证，未做独立代码签名验证（安装包仍未签名）。
+
 ### 1.6 游戏内 Mod
 
 - 配置读写异步执行、路径安全、JSON 字段容错与未知文件保护（详见 `client-mod/README.md` 与 `docs/COMPLETED-FEATURES.md`）。

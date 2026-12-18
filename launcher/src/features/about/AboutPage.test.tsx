@@ -1,12 +1,26 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { invoke } from '@tauri-apps/api/core';
 import { AboutPage, PROJECT_LINKS, describeBuildProfile } from './AboutPage';
 import type { AppInfo } from '../../types/backend';
+import type { UpdateCheckResult } from '../../types/updater';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 
 const mockedInvoke = vi.mocked(invoke);
+
+const UP_TO_DATE: UpdateCheckResult = {
+  currentVersion: '0.1.0',
+  latestVersion: '0.1.0',
+  updateAvailable: false,
+  isPrerelease: true,
+  tagName: 'v0.1.0',
+  releaseName: 'Spyglass Client v0.1.0',
+  publishedAt: '2026-12-18T12:31:13Z',
+  releaseNotes: '',
+  releaseUrl: 'https://github.com/fguyfguiyytu/Spyglass-Client/releases/tag/v0.1.0',
+  asset: null,
+};
 
 const APP_INFO: AppInfo = {
   name: 'Spyglass Launcher',
@@ -24,21 +38,28 @@ const APP_INFO: AppInfo = {
 describe('AboutPage real metadata, links and licenses', () => {
   beforeEach(() => {
     mockedInvoke.mockReset();
+    mockedInvoke.mockImplementation(async (command: unknown) => {
+      if (command === 'updates_check') return UP_TO_DATE;
+      throw new Error(`Unexpected command: ${String(command)}`);
+    });
   });
 
-  it('renders backend metadata, author, project links and license notices', () => {
+  it('renders backend metadata, author, project links and license notices', async () => {
     render(<AboutPage appInfo={APP_INFO} />);
 
+    await waitFor(() => expect(screen.getByTestId('update-status')).toHaveTextContent('已是最新版本 v0.1.0'));
+    expect(screen.getByRole('heading', { level: 3, name: '启动器更新' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: '关于 Spyglass' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: 'Spyglass Launcher' })).toBeInTheDocument();
-    expect(screen.getByText('v0.1.0')).toBeInTheDocument();
-    expect(screen.getByText('v2.13.1')).toBeInTheDocument();
-    expect(screen.getByText('1.8.9')).toBeInTheDocument();
-    expect(screen.getByText('11.15.1.2318')).toBeInTheDocument();
-    expect(screen.getByText('Java 8 (JDK)')).toBeInTheDocument();
-    expect(screen.getByText('Windows · x64')).toBeInTheDocument();
-    expect(screen.getByText('Release（发布构建）')).toBeInTheDocument();
-    expect(screen.getByText('Phase 1 — Foundation')).toBeInTheDocument();
+    const runtime = screen.getByRole('region', { name: '运行信息' });
+    expect(within(runtime).getByText('v0.1.0')).toBeInTheDocument();
+    expect(within(runtime).getByText('v2.13.1')).toBeInTheDocument();
+    expect(within(runtime).getByText('1.8.9')).toBeInTheDocument();
+    expect(within(runtime).getByText('11.15.1.2318')).toBeInTheDocument();
+    expect(within(runtime).getByText('Java 8 (JDK)')).toBeInTheDocument();
+    expect(within(runtime).getByText('Windows · x64')).toBeInTheDocument();
+    expect(within(runtime).getByText('Release（发布构建）')).toBeInTheDocument();
+    expect(within(runtime).getByText('Phase 1 — Foundation')).toBeInTheDocument();
     expect(screen.getByText(/作者与维护/)).toHaveTextContent('Spyglass Client');
     expect(screen.getByText(/MIT License/)).toBeInTheDocument();
     expect(screen.getByText(/SIL Open Font License 1\.1/)).toBeInTheDocument();
@@ -55,20 +76,28 @@ describe('AboutPage real metadata, links and licenses', () => {
   });
 
   it('opens allowlisted project links through the backend command and reports real failures', async () => {
-    mockedInvoke.mockResolvedValueOnce(undefined);
+    mockedInvoke.mockImplementation(async (command: unknown, args?: unknown) => {
+      if (command === 'updates_check') return UP_TO_DATE;
+      if (command === 'open_project_link') {
+        const resource = (args as { resource?: string } | undefined)?.resource;
+        if (resource === 'repository') return undefined;
+        if (resource === 'issues') throw new Error('无法调用系统默认浏览器打开项目链接');
+      }
+      throw new Error(`Unexpected command: ${String(command)}`);
+    });
     render(<AboutPage appInfo={APP_INFO} />);
+    await waitFor(() => expect(screen.getByTestId('update-status')).toHaveTextContent('已是最新版本'));
 
     fireEvent.click(screen.getByRole('link', { name: /GitHub 仓库/ }));
     await waitFor(() => expect(mockedInvoke).toHaveBeenCalledWith('open_project_link', { resource: 'repository' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('已请求系统默认浏览器打开项目链接。');
+    expect(await screen.findByText('已请求系统默认浏览器打开项目链接。')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 
-    mockedInvoke.mockRejectedValueOnce(new Error('无法调用系统默认浏览器打开项目链接'));
     fireEvent.click(screen.getByRole('link', { name: /问题反馈/ }));
     expect(await screen.findByRole('alert')).toHaveTextContent('无法打开项目链接');
     expect(screen.getByRole('alert')).toHaveTextContent('无法调用系统默认浏览器打开项目链接');
     expect(mockedInvoke).toHaveBeenLastCalledWith('open_project_link', { resource: 'issues' });
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.queryByText('已请求系统默认浏览器打开项目链接。')).not.toBeInTheDocument();
   });
 
   it('maps build profiles without inventing release metadata', () => {

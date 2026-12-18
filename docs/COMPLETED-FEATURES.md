@@ -8,7 +8,7 @@
 | 部分 | 位置 | 技术栈 | 当前状态 |
 | --- | --- | --- | --- |
 | Spyglass Client Mod | `client-mod/` | Java 8、Minecraft Forge 1.8.9-11.15.1.2318、Gradle 4.10.3、ForgeGradle 2.1.6 | 模块、渲染、动画、HUD、HUD 编辑器、ClickGUI、异步配置系统均已完成，并采用 **Hybrid Linear** 视觉语言；**15 个内置模块、10 个 HUD 组件、41 个测试套件 220 项 JUnit 通过**；可构建约 984 KB JAR 与运行 Forge 1.8.9 客户端 |
-| Spyglass Launcher | `launcher/` | Rust、Tauri 2、React、TypeScript、Vite | **Phase 1 Foundation 已完成**；Home Launchpad 为轻量参考布局；**Accounts 已接入真实 Microsoft OAuth/Xbox/XSTS/Minecraft Services 与 Windows 凭据存储**（Client ID 已配置到用户环境变量及启动器配置目录 `oauth.json`，通过 Entra 授权端点跳转验证，真实账号交互登录待验收）；**Settings 已接入真实 Java 8 检测、分区域设置与持久化**；**Versions 已接入 Mojang/Forge 官方版本目录、受管实例创建/复制/删除、真实 Minecraft 1.8.9 + Forge 11.15.1.2318 安装**；**Downloads 页面已接入真实下载队列/安装进度/SHA 校验状态**；**Home 与 Versions 已接入真实 JVM 启动与进程监控**（真实游戏启动需先完成 Microsoft 账号登录；启动参数/安装文件已验证，完整进入游戏待真实账号验收）；**Logs 日志与崩溃报告页面已接入真实只读日志列表/查看/安全定位，About 页面已接入真实后端元数据、项目链接、MIT/字体许可与声明**；全部功能页均为真实实现，无可展示假功能的占位页 |
+| Spyglass Launcher | `launcher/` | Rust、Tauri 2、React、TypeScript、Vite | **Phase 1 Foundation 已完成**；Home Launchpad 为轻量参考布局；**Accounts 已接入真实 Microsoft OAuth/Xbox/XSTS/Minecraft Services 与 Windows 凭据存储**（Client ID 已配置到用户环境变量及启动器配置目录 `oauth.json`，通过 Entra 授权端点跳转验证，真实账号交互登录待验收）；**Settings 已接入真实 Java 8 检测、分区域设置与持久化**；**Versions 已接入 Mojang/Forge 官方版本目录、受管实例创建/复制/删除、真实 Minecraft 1.8.9 + Forge 11.15.1.2318 安装**；**Downloads 页面已接入真实下载队列/安装进度/SHA 校验状态**；**Home 与 Versions 已接入真实 JVM 启动与进程监控**（真实游戏启动需先完成 Microsoft 账号登录；启动参数/安装文件已验证，完整进入游戏待真实账号验收）；**Logs 日志与崩溃报告页面已接入真实只读日志列表/查看/安全定位，About 页面已接入真实后端元数据、项目链接、MIT/字体许可与声明，并新增 **真实更新检查/下载面板**（公开 GitHub Releases、语义版本比较、Windows x64 资产选择、SHA-256 校验、进度事件、交互式启动已校验安装器）**；全部功能页均为真实实现，无可展示假功能的占位页 |
 
 核心约束保持一致：Minecraft、Forge、Java 目标与 Gradle 工具链未升级；Launcher 与 Client Mod 的依赖、构建和锁文件相互独立；不包含自动攻击、自动瞄准、Reach/Velocity 修改或反作弊绕过功能。
 
@@ -285,7 +285,8 @@ config/spyglassclient/
   - 查看器调用 `logs_read` 只读展示真实文本内容（等宽、保留换行、独立滚动）；后端最多返回尾部 128 KiB，`truncated` 为真时明确提示仅展示最后 128 KiB；空文件、读取失败、列表失败均如实显示，不伪造内容；
   - “打开日志文件夹”和“在文件夹中显示”调用 `logs_reveal`：前端只传透明日志 `id` 或 `null`，Rust 仅对受控发现结果启动无窗口资源管理器；成功显示“已请求…”状态，失败展示真实错误；
   - Rust `LauncherLog` 在启动时写入真实版本/平台，下载完成/失败、安装阶段/失败、游戏启动/退出/失败及启动拒绝也会进入运行日志；单文件 2 MiB 自动轮转保留一份备份，所有日志写入清理控制字符并限制长度，不记录认证 Token。
-- **About（本次真实接入）**：
+- **About（真实接入 + 更新面板）**：
+  - 顶部“启动器更新”面板自动调用真实 GitHub Releases 检查并展示当前/最新版本、发布说明与校验下载/二次确认启动安装器；详见 4.8；
   - 调用 `get_app_info` 获取真实元数据并展示启动器版本、Tauri 版本、目标 Minecraft 1.8.9 / Forge 11.15.1.2318 / Java 8 (JDK)、运行平台与架构、Release/Development 构建配置、基础阶段；后端未连接时显示“无法读取启动器元数据”与“重新检测后端”，不显示猜测版本；
   - 展示 Spyglass Launcher 品牌、简介与技术栈标签、作者/维护者 “Spyglass Client”，以及指向公开仓库 `https://github.com/fguyfguiyytu/Spyglass-Client`、Issues 与 `docs/APPID-REVIEW.md` 的 GitHub 链接；点击链接时调用 `open_project_link` 并传入固定资源键（`repository` / `issues` / `appid_review`），Rust 白名单映射为固定 HTTPS URL 后复用系统默认浏览器（`rundll32 url.dll,FileProtocolHandler`，无窗口），拒绝任意 URL 或命令；成功显示“已请求系统默认浏览器打开项目链接。”，失败展示真实错误；
   - 展示启动器 MIT License（根目录新增 `LICENSE`，与 `Cargo.toml` 一致）、Inter/Rajdhani 的 SIL Open Font License 1.1 说明、Minecraft 商标/无关联声明以及不捆绑官方游戏文件声明；
@@ -301,7 +302,10 @@ config/spyglassclient/
 | --- | --- |
 | `get_app_info` | 启动器名称/版本、Tauri 版本、目标 Minecraft/Forge/Java、平台、架构、构建配置（development/release）、基础阶段 |
 | `ping_backend` | 每次实时生成 `pong`、协议版本 `1`、服务器 Unix 毫秒时间戳、Rust/Tauri 运行时字符串 |
-| `open_project_link` | About 页点击项目链接时传入固定资源键 `repository` / `issues` / `appid_review`；Rust 仅映射到三个白名单 HTTPS GitHub 地址并用系统默认浏览器打开，拒绝任意 URL/命令，返回成功请求或真实错误 |
+| `open_project_link` | About 页点击项目链接时传入固定资源键 `repository` / `issues` / `appid_review` / `releases`；Rust 仅映射到白名单 HTTPS GitHub 地址并用系统默认浏览器打开，拒绝任意 URL/命令，返回成功请求或真实错误 |
+| `updates_check` | 异步查询项目公开 GitHub Releases（匿名只读 API），选择最高稳定版本（仓库暂无稳定版时取最高合法语义版本预发布），返回当前/最新版本、是否预发布、更新说明、发布页与 Windows x64 资产；缺少有效 SHA-256 摘要时拒绝提供不可验证资产 |
+| `updates_download` | 仅当有新版本时解析后端固定的 GitHub 资产地址，流式下载到受管 `updates/` 的 `.part` 文件，限制 512 MiB、校验大小与发布 SHA-256、原子重命名；通过 `update-progress` 推送进度；不接受前端 URL/路径 |
+| `updates_run_installer` | 对刚下载并记录的安装包立即重新校验 SHA-256，仅允许受管 `updates/` 内普通 `.exe`/`.msi`；NSIS 直接结构化启动，MSI 使用 `msiexec.exe /i`，由交互式安装向导完成更新；不静默覆盖正在运行的程序 |
 | `auth_status` | OAuth 是否已配置、是否有登录进行中、账号摘要列表、当前账号 ID 与配置提示；不含 Token |
 | `auth_begin` | 启动本地回调监听与后台授权流程，返回官方授权 URL、是否尝试打开系统浏览器、有效秒数 |
 | `auth_poll` | 真实流程状态：`idle` / `pending` / `success` / `error` / `cancelled`、阶段、摘要与安全错误文本 |
@@ -366,7 +370,7 @@ config/spyglassclient/
 ### 4.6 工程与脚本
 
 - React 19.3.1、TypeScript 5.9.3、Vite 8.4.4、Vitest 5.1.2、lucide-react 1.94.0。
-- 提供纯前端 `npm run check`（类型检查 + 49 项测试）和 `npm run tauri:dev` / `npm run tauri:build -- --no-bundle`；完整 `npm run tauri:build` / `--bundles msi` / `--bundles nsis` 均可生成安装包。
+- 提供纯前端 `npm run check`（类型检查 + 56 项测试）和 `npm run tauri:dev` / `npm run tauri:build -- --no-bundle`；完整 `npm run tauri:build` / `--bundles msi` / `--bundles nsis` 均可生成安装包。
 - Rust 新增依赖锁定：`ureq = 2.12.1`、`sha2 = 0.10.9`、`sha1 = 0.10.6`、`rand = 0.8.5`、`zip = 0.6.6`（仅启用 deflate，用于解压原生库），均保留在 `Cargo.lock`；Java 检测/设置/安装器/启动服务与日志服务其余使用标准库与原生进程调用。
 - 新增 Rust 模块：`models/{settings,versions,install,launch,logs}.rs`、`storage/{settings,instances}.rs`、`services/java.rs`、`services/settings_service.rs`、`services/versions_service.rs`、`services/installer.rs`、`services/launcher_service.rs`、`services/logs.rs`、`services/download/{mod,manager,task,verifier}.rs`、`commands/{settings,versions,installer,launcher,logs}.rs`、`resources/ForgeHeadless.{java,class}`；前端新增 `types/{settings,versions,downloads,launcher,logs}.ts`、`services/{settings,versions,downloads,launcher,logs}.ts`、`features/settings/SettingsPage.tsx`、`features/versions/VersionsPage.tsx`、`features/downloads/DownloadsPage.tsx`、`features/logs/LogsPage.tsx`、`features/about/AboutPage.tsx` 及对应测试；根目录新增 `LICENSE`（MIT）。
 - 仓库根 `.github/scripts/spyglass-launcher.ps1` 提供 `-Action dev/build/test`，`.github/github-app.yml` 中已配置对应的 Launcher 与 Client Mod 菜单脚本。
@@ -381,19 +385,34 @@ config/spyglassclient/
 - **Client Mod 新模块（10 个独立类）**：`HitIndicatorModule`（攻击命中 X 标记淡出）、`DirectionHudModule`（顶部罗盘/朝向角度/可选俯仰）、`ArmorStatusModule`（固定侧栏护甲图标/耐久百分比/低耐久警告）、`ZoomModule`（FOV 缩放 + 指示器，默认 Z）、`ItemPhysicsModule`（替换 EntityItem 渲染映射：平放/旋转/悬浮，禁用恢复原渲染器）、`FirstPersonAnimationsModule`（行走相机 yaw/pitch/roll 晃动与落地俯仰下沉）、`MotionBlurModule`（转向平滑 roll + 移动 FOV 拉伸响应）、`ScoreboardHudModule`（隐藏原版侧边栏并通过 `GuiIngameForge.renderObjective` 重绘服务器计分板）、`BlockOverlayModule`（替换方块选中框为可配置颜色/填充透明度/线宽/透视）、`FreelookModule`（自由相机捕获鼠标偏移并保持身体朝向，默认 V）。
 - **HUD 编辑器**：Crosshair 选中时显示 Style 轮换（Cross/Dot/CrossDot）、Outline 开关与 Gap/Length/Thickness/Dot Size 四条可拖动滑杆并回写 `CrosshairHud`；Target HUD 选中时显示 Name/Health/Distance/Armor/Head/Anim 六个独立开关并回写 `TargetHud`；所有值继续通过现有配置编解码持久化。
 - **新依赖/资源**：无新增运行时依赖。临时图像处理库仅用于生成资产，未加入仓库清单；WiX/NSIS 由 Tauri CLI 下载或本地缓存安装，不在仓库内。
+### 4.8 Launcher 真实更新检查与校验下载（本次完成）
+
+- **后端模块**：新增 `models/updater.rs`、`services/updater.rs`、`commands/updater.rs`，在 `lib.rs` 初始化 `UpdaterService` 并注册 `updates_check` / `updates_download` / `updates_run_installer`；`open_project_link` 新增固定资源键 `releases`。
+- **更新检查**：匿名 GET `https://api.github.com/repos/fguyfguiyytu/Spyglass-Client/releases?per_page=30`（带 `Accept: application/vnd.github+json`、`X-GitHub-Api-Version: 2022-11-28`、`User-Agent: SpyglassLauncher/0.1.0`），32 位 timeouts；解析 `tag_name` 语义版本（忽略 draft 与带预发布后缀的标签）、优先最高稳定版，仓库暂无稳定版时使用最高合法预发布并标记 `isPrerelease=true`；`updateAvailable = latest > env!("CARGO_PKG_VERSION")`，不会把预发布标签静默当作正式稳定版。
+- **资产选择与摘要**：按 Windows x64 规则优先 NSIS（`*-setup.exe` 含 x64/amd64）、其次 MSI、最后便携 `spyglass-launcher.exe`；下载 URL 必须为 HTTPS 且主机在白名单（`api.github.com` / `github.com` / `objects.githubusercontent.com` / `release-assets.githubusercontent.com`），拒绝凭据、非标准端口、`..` 与非白名单主机。优先读取 GitHub release asset 的 `digest: sha256:<64hex>`；若缺失则读取同发布的 `SHA256SUMS.txt` / `*-SHA256SUMS.txt`（先按该文件 digest 校验后再解析目标资产校验和）；无法取得有效 SHA-256 摘要时拒绝下载。
+- **校验下载**：`download_latest` 仅在后端重新检查确有新版本时执行，目标为 `<data_root>/updates/<safe-name>`（拒绝符号链接目录/文件、路径穿越、保留设备名与非 `.exe/.msi` 扩展名，大小上限 512 MiB）；用 ureq 手动处理最多 5 次重定向且逐跳验证白名单；64 KiB 流式写 `.part`，限制实际字节数不超过发布声明，完成后 `flush + sync_all`、比对字节数、使用现有 `verify_file(SHA-256)` 常量时间比较校验和，校验失败或任何异常均删除临时文件，全部通过后原子重命名（旧同名受管安装包可被替换）。每约 120ms 通过 `update-progress` 事件上报 `{downloadedBytes,totalBytes,percent}`，`download_latest` 返回版本、文件名、相对路径、大小、SHA-256、资产类型与发布页。
+- **交互式安装**：`run_downloaded_installer` 仅使用本次运行期间成功下载的受管记录，拒绝任意路径；启动前立即重新核验文件规范路径位于 `<data_root>/updates`、非符号链接普通文件且 SHA-256 仍匹配；Windows 上 NSIS 直接以结构化 `Command` 启动安装器、MSI 通过 `msiexec.exe /i <path>`，不经过 Shell，不静默覆盖运行中的启动器，也不伪造“已安装完成”。便携版不自动运行，提示从发布页手动更新。
+- **前端 UpdatePanel（About 页面）**：`types/updater.ts`、`services/updater.ts`、`features/about/UpdatePanel.tsx`；进入 About 时自动调用 `updates_check`，也可点击“检查更新”重试；展示当前/最新版本、预发布徽章、发布时间、更新说明、所选安装包类型/名称/大小/SHA-256 前缀、发布页入口（经 `open_project_link('releases')` 固定白名单）；下载时订阅 `update-progress` 显示进度条与已下载/总大小/百分比；下载后展示“已下载并通过 SHA-256 校验”与保存相对路径，运行安装器前需二次确认（确认运行/取消），运行结果按后端实际返回显示“已启动安装程序…”而不是“已更新完成”；检查失败、下载/校验失败、启动失败均显示真实错误并可重试。
+- **真实验证**：
+  - Rust 单元测试 `updater` 10 项通过（版本解析/比较、稳定版优先与预发布回退、无更新判断、资产优先级与非法 URL、缺失 digest 的 SHA256SUMS 解析、校验和格式、URL/重定向白名单、安全文件名/保留设备名、无下载记录拒绝启动、发布说明清理）。
+  - 忽略式真实网络测试（本机实际运行通过）：`live_check_reaches_published_release` 访问 GitHub API，返回 `latest=0.1.0 prerelease=true available=false`，资产 `Spyglass.Launcher_0.1.0_x64-setup.exe`（3,836,978 B，SHA-256 `d51e635983889d3b28344954d583b6746aab15fe0aee25c53bc36cca94da9b9e`）；`live_download_verifies_published_installer_and_rejects_tampered_digest` 经 GitHub 302 重定向实际下载完整安装包到临时受管 `updates/`，通过 SHA-256 校验且字节数等于元数据，再以错误摘要下载确认失败且清理 `.part` 临时文件。
+  - 最终 release 桌面窗口（CUA 可访问性树）验证：About 自动检查后真实显示“已是最新版本 v0.1.0”“预发布渠道”“当前 v0.1.0”，并提供“打开发布页”“检查更新”按钮，无报错。
+  - 前端 Vitest 新增 `UpdatePanel.test.tsx` 7 项（自动检查最新预发布、发现新版/进度事件/二次确认/启动安装器、下载校验失败重试、启动失败、检查失败重试、无可下载资产禁用、发布页白名单失败与格式化辅助函数）。
+- **边界**：当前仓库最新真实发布即 `v0.1.0` 与编译版本相等，因此真实桌面上不会实际弹出新版下载；下载/安装器启动的端到端后端路径由上述真实网络忽略测试与前端 Mock 交互测试验证，未对真实新版本发布执行全链路安装。未实现后台静默安装、自动重启替换或增量更新；更新包未做独立代码签名验证（依赖 TLS 与 GitHub Release 摘要）。
+
 ## 5. 已完成验证
 
 | 范围 | 验证结果 |
 | --- | --- |
-| Client Mod JUnit（本次更新） | **211 个测试全部通过**（39 个测试套件，0 失败/错误/跳过）；在既有 201 项基础上新增 `VisualModulesTest` 10 项，覆盖 10 个新视觉模块的旋转/朝向/耐久/相机数学/计分板格式/方块边界/Freelook 角度等纯逻辑，并更新内置模块数量为 15。Forge 1.8.9 开发客户端真实 `runClient` 启动成功：日志确认加载 15 个内置模块与配置预设并正常退出 |
-| Client Mod 历史真实客户端冒烟 | 既有版本的 ClickGUI、HUD/编辑器、动画、配置加载验证已通过；本次真实 runClient 仅确认 15 模块与配置加载成功、客户端正常退出，新增模块/主题/HUD 专用控件的游戏世界内目视与鼠标交互回归仍待完成 |
-| Client Mod 构建 | `SpyglassClient-0.1.0.jar` 已重新生成（约 931 KB） |
-| Launcher 前端（本次更新） | 类型检查通过；**49 项 Vitest 测试全部通过**（9 个测试文件：App 8、router 2、backend 4、Accounts 6、Settings 6、Versions 6、Downloads 4、Logs 9、About 4）；Vite 生产构建通过 |
-| Launcher Rust（本次更新） | **65 个单元测试全部通过**（在 57 项基础上：`services/logs.rs` 5 项覆盖真实发现/读取、路径穿越拒绝、大日志尾部 128 KiB 截断、2 MiB 真实轮转与 ZIP 导出/自动崩溃归档；`services/system_service.rs` 1 项验证链接白名单；`services/launcher_service.rs` 1 项验证自定义游戏/缓存目录；`services/installer.rs` 1 项验证 Forge 库官方校验和匹配与篡改拒绝）；包含 Windows Credential Manager 真实往返与清理；release 构建成功 |
+| Client Mod JUnit（最新） | **220 个测试全部通过**（41 个测试套件，0 失败/错误/跳过）：Hybrid Linear 色板/对齐/线框 API 新增与既有主题/HUD 布局/组件断言更新均已通过（详见 3.7.1） |
+| Client Mod 真实客户端冒烟（最新） | `runClient --offline` 启动 Forge 1.8.9 开发客户端，初始化 15 个模块、配置加载成功并实际进入本地 `New World`，HUD 渲染路径无异常、退出正常；ClickGUI/HUD Editor/Notifications/新模块的目视与鼠标交互回归仍待完成 |
+| Client Mod 构建（最新） | `gradlew build --offline` 成功生成 `SpyglassClient-0.1.0.jar`（984,314 B） |
+| Launcher 前端（最新） | 类型检查通过；**56 项 Vitest 测试全部通过**（10 个测试文件：App 8、router 2、backend 4、Accounts 6、Settings 6、Versions 6、Downloads 4、Logs 9、About 4、UpdatePanel 7）；Vite 生产构建通过 |
+| Launcher Rust（最新） | **75 passed、0 failed、2 ignored**（`cargo test --locked`）：在 65 项基础上新增 `services/updater.rs` 10 项；包含 Windows Credential Manager 真实往返与清理；`updates` 相关两个忽略测试已单独 `--ignored` 实跑通过（真实 GitHub API 检查与真实安装包下载/SHA-256/篡改拒绝）；release 构建成功 |
 | Launcher Logs / About 真实桌面验证（本次首轮 release） | 启动 `target/release/spyglass-launcher.exe`：Home ONLINE 且显示真实 `pong`、往返 `2.3 ms`；点击 Logs 后真实列出 2 个文件——启动器 `launcher.log` 88 B 与实例 `Spyglass 1.8.9` 的 `install.log` 4.2 KB，并分别读取到真实运行日志 `[INFO] [launcher] Spyglass Launcher v0.1.0 starting on windows (x86_64)` 与完整 Forge 安装日志；点击“打开日志文件夹”后资源管理器实际打开 `C:\Users\ys\AppData\Roaming\com.spyglass.launcher\logs` 并选中 `launcher.log`（界面显示“已请求打开启动器日志文件夹。”）；About 页面显示真实 `v0.1.0`、`v2.13.1`、Minecraft `1.8.9`、Forge `11.15.1.2318`、`Java 8 (JDK)`、`Windows · x64`、`Release（发布构建）`、`Phase 1 — Foundation` 与三个真实 GitHub 链接，截图目视确认 Logs/About 暗色布局与滚动正常；磁盘核验 `logs/launcher.log` 为 88 B 含启动 INFO 行。最终 release（含 `open_project_link`）重新启动验证 Home ONLINE、About 元数据正常，并实际点击“GitHub 仓库”：界面显示“已请求系统默认浏览器打开项目链接。”，Firefox 新标签页打开公开仓库 `fguyfguiyytu/Spyglass-Client` |
 | Launcher Windows 打包（历史记录已更新） | 首次默认捆绑尝试因 WiX 下载超时失败；随后补齐 WiX 工具缓存并分别执行 `--bundles msi` 与 `--bundles nsis`，最终成功生成未签名 MSI 与 NSIS 安装程序并发布到 GitHub 预发布 `v0.1.0`。最终 release 可执行文件由 Tauri 打包流程生成；代码签名、自动更新仍为待办 |
 | Launcher 真实安装桌面验证 | 最新 release 中创建 `Spyglass 1.8.9` 实例、点击“安装游戏”：Downloads 页面实时显示 758 个文件下载/校验进度与 SHA 校验通过、最终 100% “安装并校验完成”；Versions 显示“游戏文件已安装”并出现“启动游戏”；磁盘核验：Forge 版本 JSON `1.8.9-forge1.8.9-11.15.1.2318-1.8.9`、14 个 natives 文件、51 个库文件、722 个资产对象、`versions/1.8.9/1.8.9.jar`、`.spyglass-installed` 标记；无账号点击启动显示真实错误 |
-| Launcher 最终验证（2026-12-18 追加） | 前端 `npm run check` 通过：**49 项 Vitest 全部通过**（Logs 9、About 4 等 9 个文件）；Rust `cargo test --locked` **65 passed**；release 构建通过。真实桌面 release 启动进入 Home ONLINE，Logs 读取真实 `launcher.log`/`install.log` 并打开资源管理器定位成功；About 真实元数据与链接显示正常，点击 GitHub 仓库在 Firefox 新标签打开公开仓库。 |
+| Launcher 最终验证（更新功能追加） | 前端 `npm run check` 通过：**56 项 Vitest 全部通过**（10 个文件）；Rust `cargo test --locked` **75 passed（2 ignored 真实网络测试另行实跑通过）**；最终 release（约 12 MB 级）构建成功。真实桌面 release 启动进入 Home ONLINE，Logs 读取真实 `launcher.log`/`install.log` 并打开资源管理器定位成功；About 真实元数据与链接显示正常，点击 GitHub 仓库在 Firefox 新标签打开公开仓库；About 更新面板自动调用真实 GitHub Releases 检查，界面显示“已是最新版本 v0.1.0 / 预发布渠道 / 当前 v0.1.0”。 |
 | Launcher 安装包构建（2026-12-18） | `npm run tauri:build -- --bundles msi` 成功生成 `bundle/msi/Spyglass Launcher_0.1.0_x64_en-US.msi`（5,107,712 B）；`--bundles nsis` 成功生成 `bundle/nsis/Spyglass Launcher_0.1.0_x64-setup.exe`（3,787,833 B）；均未代码签名，Release exe 由 Tauri 打包流程生成并启动验证。SHA-256 校验和已随 GitHub 预发布 `v0.1.0` 上传。 |
 | Launcher Versions 真实桌面验证 |最新 release 实际加载官方目录：Mojang `version_manifest_v2.json` 返回最新正式版 `26.4.1`、936 个版本条目；Forge Maven 解析出 114 个 1.8.9 构建并默认选中 `1.8.9-11.15.1.2318-1.8.9（项目目标）`；桌面输入创建 `Verify Instance` 后真实生成 `%APPDATA%\com.spyglass.launcher\instances\verify-instance` 与 `instances.json`（显示“游戏文件未安装”）；复制生成 `verify-instance-copy`；通过界面二次确认依次删除副本与原实例，最终实例列表为空、目录无残留 |
 | Launcher Settings 真实桌面验证 | 实际启动最新 release：General 显示真实默认值；Java 页在全局未发现 Java 时如实提示未检测到；手动输入本机 `D:\javamczb\untitled\toolchain\jdk8u504-b01\bin\java.exe` 后调用 `java_inspect` 真实返回 `Eclipse Temurin 1.8.0_504 · x64 · 兼容 MC 1.8.9`；保存后生成 `%APPDATA%\com.spyglass.launcher\settings.json`（含真实 `javaPath`，无 Token）；关闭并重启启动器后 Java 页仍显示已检测并选中该 Java 8，确认持久化与恢复 |
@@ -409,7 +428,7 @@ config/spyglassclient/
 
 - **Microsoft 真实授权验收**：OAuth/Xbox/XSTS/Minecraft Services 官方流程代码与 Client ID 已就绪，但真实的 Microsoft 账号登录交互尚未完成，因此授权码兑换成功路径、真实多账号切换、过期刷新及重启恢复尚未实测；不会伪造已登录账号。
 - **Launcher 真实游戏启动验收**：Minecraft 1.8.9 + Forge 真实安装、Downloads 页面、JVM 参数构建与进程监控代码已实现；但尚无真实 Microsoft 账号登录，因此尚未实际启动并进入游戏主菜单/世界。完成 Accounts 登录后需验收真实启动、Forge 加载、游戏退出码与进程监控。
-- **Launcher 其余链路**：代码签名、自动更新与远程崩溃上传服务尚未完成（日志导出、搜索、级别过滤、实时跟随、本地 ZIP 导出与异常退出自动本地崩溃归档已实现；没有配置远程接收服务）；Settings 自定义游戏/缓存目录已真实应用，但自定义游戏目录用于启动而非改变现有受管实例存储位置；旧实例若共享缓存没有资产索引会回退实例内资源；新安装的 Forge 内部库由官方安装器下载后再由我们的 SHA-1 二次校验，独立自定义缓存下载队列不进入主下载事件列表；仅支持目标 Forge 1.8.9 构建安装。
+- **Launcher 其余链路**：代码签名、后台静默自动安装/自动重启替换与远程崩溃上传服务尚未完成（更新检查、SHA-256 校验下载、进度事件与交互式启动已校验安装器已实现；日志导出、搜索、级别过滤、实时跟随、本地 ZIP 导出与异常退出自动本地崩溃归档已实现；没有配置远程崩溃接收服务）；Settings 自定义游戏/缓存目录已真实应用，但自定义游戏目录用于启动而非改变现有受管实例存储位置；旧实例若共享缓存没有资产索引会回退实例内资源；新安装的 Forge 内部库由官方安装器下载后再由我们的 SHA-1 二次校验，独立自定义缓存下载队列不进入主下载事件列表；仅支持目标 Forge 1.8.9 构建安装。
 - **Launcher 其他页面**：Logs 与 About 已为真实实现（见 4.1）；Home 的启动按钮在未登录/未安装时会显示真实错误而非伪造成功。
 - **Client Mod 后续功能**：Hit Indicator、Direction HUD、Armor Status、Zoom、Item Physics、First Person Animations、Motion Blur、Scoreboard HUD、Block Overlay、Freelook 已实现并通过 JUnit；Hybrid Linear 设计基础、HUD、ClickGUI、HUD Editor 与 Notifications 已改造并通过 JUnit/构建/真实客户端世界加载冒烟；Motion Blur 当前为无着色器的相机转向 roll + 移动 FOV 拉伸响应而非帧缓冲后期模糊；仍需在游戏内对 ClickGUI、HUD Editor 拖动吸附、Notifications 与各 HUD 做逐项目视和鼠标交互回归。
 - **Client Mod 真机回归**：Target HUD、Notifications、Theme System、HUD Editor 的 Crosshair/Target 专用控件以及本次 Hybrid Linear 改造目前通过 JUnit、Gradle 构建与真实客户端世界加载冒烟验证，尚未在真实 Minecraft 窗口中逐项进行目视/鼠标拖动/截图回归。

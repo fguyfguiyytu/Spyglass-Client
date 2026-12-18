@@ -42,7 +42,8 @@ flowchart LR
 | --- | --- | --- | --- |
 | `get_app_info` | React → Rust | `AppInfo` | 启动器版本、Tauri 版本、目标 MC/Forge/Java、平台、架构、构建配置、当前阶段。 |
 | `ping_backend` | React → Rust | `PingResponse` | 每次调用实时生成 `pong`、协议版本 `1`、服务器时间与运行环境；用于证明 IPC 通道存活。 |
-| `open_project_link` | React → Rust | 空 | About 页固定项目链接：仅接受 `repository` / `issues` / `appid_review` 三个资源键，后端映射为允许的 HTTPS GitHub URL 后调用系统默认浏览器；拒绝任意 URL/命令。 |
+| `open_project_link` | React → Rust | 空 | About 页固定项目链接：仅接受 `repository` / `issues` / `appid_review` / `releases` 资源键，后端映射为允许的 HTTPS GitHub URL 后调用系统默认浏览器；拒绝任意 URL/命令。 |
+| `updates_check` / `updates_download` / `updates_run_installer` | React → Rust | 更新检查/下载结果/启动结果 | 匿名只读 GitHub Releases 检查、SHA-256 校验流式下载到受管 `updates/` 并推送 `update-progress`、二次确认后重新校验并交互式启动受管安装器；不接受前端 URL/路径。 |
 | `auth_status` / `auth_begin` / `auth_poll` / `auth_cancel` | React → Rust | 非敏感状态、官方授权 URL、轮询结果 | Microsoft OAuth 2.0 + PKCE 授权码流程；本地随机端口回调，不返回令牌。 |
 | `accounts_validate` / `accounts_switch` / `accounts_remove` | React → Rust | 账号摘要/状态 | 校验/刷新会话、切换当前账号、删除系统凭据与本地账号摘要。 |
 | `settings_get` / `settings_save` | React → Rust | 设置视图 | 读取/校验并原子保存 `settings.json`（窗口、内存、JVM 参数、目录、Java 路径）。 |
@@ -67,8 +68,8 @@ flowchart LR
 | `src/features/downloads/` | Downloads 真实安装任务/下载进度/校验状态，订阅 Tauri 进度事件并轮询同步。 |
 | `src/features/logs/` | Logs 日志与崩溃报告：分类/文件名/实例搜索、内容关键词与级别过滤、实时跟随、大日志截断提示、ZIP 导出、安全定位与空/错误状态；异常退出时后端自动生成本地崩溃归档。 |
 | `src/features/about/` 同类 | About 使用 `BrandMark` 几何 S 新品牌资源；`src/assets/brand/` 保存透明 PNG 与描摹 SVG。 |
-| `src/features/about/` | About 真实后端元数据、品牌/作者、项目链接、许可证与商标声明、离线诚实提示。 |
-| `src/services/backend.ts` / `auth.ts` / `settings.ts` / `versions.ts` / `downloads.ts` / `launcher.ts` / `logs.ts` | 唯一 Tauri invoke 访问点（系统状态、认证、设置、版本/下载/启动与日志分组）。 |
+| `src/features/about/` | About 真实后端元数据、品牌/作者、项目链接、许可证与商标声明、离线诚实提示，以及 `UpdatePanel` 真实更新检查/校验下载/确认启动安装器。 |
+| `src/services/backend.ts` / `auth.ts` / `settings.ts` / `versions.ts` / `downloads.ts` / `launcher.ts` / `logs.ts` / `updater.ts` | 唯一 Tauri invoke 访问点（系统状态、认证、设置、版本/下载/启动、日志与更新分组）。 |
 | `src/styles/global.css` | 设计 token、布局、动效与响应式规则。 |
 | `src/assets/fonts/` | 复用自 Client Mod 的 OFL Inter / Rajdhani 字体及许可证。 |
 
@@ -78,7 +79,7 @@ flowchart LR
 | --- | --- |
 | `src/main.rs` / `src/lib.rs` | 可执行入口、Tauri Builder 与命令注册。 |
 | `src/commands/` | Tauri 命令适配层，只转发到服务层。 |
-| `src/services/` | 系统元数据/握手、`auth/`（PKCE、OAuth/Xbox/XSTS/Minecraft Services、Windows 凭据存储、AuthService）、`java.rs` 真实 Java 探测、`settings_service.rs` 设置校验与自动选择、`versions_service.rs` 官方版本目录与实例生命周期、`download/` 下载队列/SHA 校验/重试/原子提交、`installer.rs` 真实 Minecraft 1.8.9 + Forge 安装器、`launcher_service.rs` 结构化 JVM 启动与进程监控（通过 `download-progress`、`install-progress`、`game-status` 事件推送状态）、`logs.rs` 启动器运行日志写入/轮转与受管日志/崩溃报告发现、读取、安全定位。 |
+| `src/services/` | 系统元数据/握手、`auth/`（PKCE、OAuth/Xbox/XSTS/Minecraft Services、Windows 凭据存储、AuthService）、`java.rs` 真实 Java 探测、`settings_service.rs` 设置校验与自动选择、`versions_service.rs` 官方版本目录与实例生命周期、`download/` 下载队列/SHA 校验/重试/原子提交、`installer.rs` 真实 Minecraft 1.8.9 + Forge 安装器、`launcher_service.rs` 结构化 JVM 启动与进程监控（通过 `download-progress`、`install-progress`、`game-status` 事件推送状态）、`logs.rs` 启动器运行日志写入/轮转与受管日志/崩溃报告发现、读取、安全定位、`updater.rs` GitHub Release 检查/白名单下载/SHA-256 校验/交互式安装器启动。 |
 | `src/models/` | 可序列化 IPC 数据结构。 |
 | `src/core/` | 目标版本与共享常量。 |
 | `src/utils/` | 时间等无副作用工具。 |
